@@ -1,0 +1,8 @@
+{
+  "name": "@baiki/api",
+  "private": true,
+  "scripts": {
+    "dev": "air -build.cmd 'go build -o ./tmp/main ./cmd/api' -build.bin './tmp/main'",
+    "build": "go build -o ./dist/api ./cmd/api"
+  }
+}

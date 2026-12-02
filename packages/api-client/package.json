@@ -1,0 +1,20 @@
+{
+  "name": "@baiki/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/gen/index.ts",
+    "./client": "./src/gen/client.gen.ts",
+    "./react-query": "./src/gen/@tanstack/react-query.gen.ts"
+  },
+  "scripts": {
+    "generate": "openapi-ts"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.0.0"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "latest",
+    "typescript": "^5.0.0"
+  }
+}
