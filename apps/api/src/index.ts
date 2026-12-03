@@ -15,7 +15,7 @@ const app = new Elysia()
   )
   .use(openapi())
   .get("/api/health", () => ({ status: "ok", service: "baiki-api" }))
-  .listen(5180);
+  .listen(14000);
 
 console.log(`Baiki API running at http://localhost:${app.server?.port}`);
 
