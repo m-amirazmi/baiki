@@ -10,43 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as RTrackingTokenRouteImport } from './routes/r.$trackingToken'
-import { Route as TTrackingTokenRouteImport } from './routes/t.$trackingToken'
+import { Route as TTechTokenRouteImport } from './routes/t.$techToken'
 
 const RTrackingTokenRoute = RTrackingTokenRouteImport.update({
   id: '/r/$trackingToken',
   path: '/r/$trackingToken',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TTrackingTokenRoute = TTrackingTokenRouteImport.update({
-  id: '/t/$trackingToken',
-  path: '/t/$trackingToken',
+const TTechTokenRoute = TTechTokenRouteImport.update({
+  id: '/t/$techToken',
+  path: '/t/$techToken',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/r/$trackingToken': typeof RTrackingTokenRoute
-  '/t/$trackingToken': typeof TTrackingTokenRoute
+  '/t/$techToken': typeof TTechTokenRoute
 }
 export interface FileRoutesByTo {
   '/r/$trackingToken': typeof RTrackingTokenRoute
-  '/t/$trackingToken': typeof TTrackingTokenRoute
+  '/t/$techToken': typeof TTechTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/r/$trackingToken': typeof RTrackingTokenRoute
-  '/t/$trackingToken': typeof TTrackingTokenRoute
+  '/t/$techToken': typeof TTechTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/r/$trackingToken' | '/t/$trackingToken'
+  fullPaths: '/r/$trackingToken' | '/t/$techToken'
   fileRoutesByTo: FileRoutesByTo
-  to: '/r/$trackingToken' | '/t/$trackingToken'
-  id: '__root__' | '/r/$trackingToken' | '/t/$trackingToken'
+  to: '/r/$trackingToken' | '/t/$techToken'
+  id: '__root__' | '/r/$trackingToken' | '/t/$techToken'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   RTrackingTokenRoute: typeof RTrackingTokenRoute
-  TTrackingTokenRoute: typeof TTrackingTokenRoute
+  TTechTokenRoute: typeof TTechTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +58,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RTrackingTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/t/$trackingToken': {
-      id: '/t/$trackingToken'
-      path: '/t/$trackingToken'
-      fullPath: '/t/$trackingToken'
-      preLoaderRoute: typeof TTrackingTokenRouteImport
+    '/t/$techToken': {
+      id: '/t/$techToken'
+      path: '/t/$techToken'
+      fullPath: '/t/$techToken'
+      preLoaderRoute: typeof TTechTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +70,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   RTrackingTokenRoute: RTrackingTokenRoute,
-  TTrackingTokenRoute: TTrackingTokenRoute,
+  TTechTokenRoute: TTechTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
