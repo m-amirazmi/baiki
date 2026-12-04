@@ -20,7 +20,7 @@ Three specialized subagents are configured under `.claude/agents/`. Invoke them 
 The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) contains oversized monolithic workbench files (`50KB+`). **Do NOT copy-paste whole pages or monolithic workbenches** from it. Only extract domain specifications and isolated logic:
 
 - **Domain & Business Specs (Read-Only Reference):** `docs/baiki-pos-requirements.md`, `docs/workflow.md`, `docs/database.md`
-- **Seed Data Reference:** `db/seed.ts` (adapt to the 18-table single-tenant multi-branch schema in `packages/db`)
+- **Seed Data Reference:** `db/seed.ts` (adapt to the 21-table single-tenant multi-branch schema in `packages/db`)
 - **Safe to Extract & Clean Up:**
   - `modules/shared/language.tsx` (EN / BM translation keys—extract dictionary keys into `packages/shared`, keep types strict)
   - `modules/repair/components/signature-pad.tsx` (isolated HTML5 `<canvas>` drawing logic for `packages/ui/src/signature-pad.tsx`)
@@ -61,7 +61,7 @@ baiki/
 │   ├── counter/                 # Offline-First Floor PWA (:14200 — POS, Intake, History, PIN Lock, Dexie Outbox)
 │   └── tracker/                 # Zero-Install Mobile SPA (:14300 — /r/$trackingToken & /t/$techToken)
 ├── packages/
-│   ├── db/                      # Drizzle ORM schema (18 tables), migrations & idempotent seed (@baiki/db)
+│   ├── db/                      # Drizzle ORM schema (21 tables), migrations & idempotent seed (@baiki/db)
 │   ├── shared/                  # Shared zod/v4 schemas, enums, sen formatters & EN/BM keys (@baiki/shared)
 │   ├── api-client/              # Typed Eden Treaty client wrapper (@baiki/api-client)
 │   └── ui/                      # Unstyled/headless logic primitives (@baiki/ui)
@@ -122,7 +122,7 @@ Define three services: `postgres:16-alpine` on `5432` with persistent volume `pg
 
 ---
 
-## 6. Database Schema Specification (18 Tables in `packages/db/src/schema/`)
+## 6. Database Schema Specification (21 Tables in `packages/db/src/schema/`)
 
 All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7())`. All timestamps use `timestamp(..., { withTimezone: true })`. All money columns use `integer("..._sen")` storing MYR amounts in `sen` (`15000` = `RM 150.00`).
 
@@ -165,10 +165,10 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
   - `builder` scaffolds `packages/db`, `packages/shared` (with `zod/v4` and `formatSen()`/`parseSen()`), `packages/api-client` (`createApiClient(baseUrl)` via `@elysiajs/eden`), `packages/ui`, `apps/api` (`:14000` with `@elysiajs/cors` + `@elysiajs/openapi`), and three React + Vite + TypeScript SPAs: `apps/admin` (`:14100`), `apps/counter` (`:14200`), and `apps/tracker` (`:14300`).
   - Configure every Vite app with `envDir: "../../"`, `strictPort: true`, `@tanstack/router-plugin` (before `react()`), `src/routes/__root.tsx`, and `@tanstack/react-query`. Create `apps/tracker/src/routes/r.$trackingToken.tsx` and `apps/tracker/src/routes/t.$techToken.tsx`.
   - **Done Criteria:** `docker compose up -d` starts Postgres, Adminer, and RustFS; `bun run dev` starts all 4 apps concurrently and `bun run typecheck` passes with zero errors.
-- **Phase 0B — Full 18-Table Drizzle Schema, Migration & Idempotent Seed (`packages/db`):**
+- **Phase 0B — Full 21-Table Drizzle Schema, Migration & Idempotent Seed (`packages/db`):**
   - `builder` implements `packages/db/drizzle.config.ts` (reading `../../.env`), `packages/db/src/index.ts` (`postgres` client + `db` + `DbTx` type), all 6 schema files + `relations.ts` + `schema/index.ts`, and `packages/shared/src/schemas/*.ts` (`zod/v4` contracts).
   - `schema-test-runner` runs `bunx drizzle-kit generate`, `bunx drizzle-kit migrate`, and builds/executes idempotent `packages/db/src/seed.ts` (`bun run db:seed`) seeding `shop_settings`, **4 Terengganu branches** (`KT-HQ` Kuala Terengganu HQ, `DGN` Dungun, `KMM` Kemaman, `BSU` Besut), 1 `owner` (`owner@afixgadget.my` / `Owner1234!`, PIN `1111`), 1 `outlet_manager` (PIN `2222`), 1 `frontdesk` at `KT-HQ` (PIN `3333`), 1 `technician` at `KT-HQ` with WhatsApp phone (`PIN 4444`), starter taxonomy, and sample catalog items + stock.
-  - **Done Criteria:** `drizzle-kit migrate` creates all 18 tables; running `bun run db:seed` twice succeeds idempotently.
+  - **Done Criteria:** `drizzle-kit migrate` creates all 21 tables; running `bun run db:seed` twice succeeds idempotently.
 - **Phase 0C — Vertical Slice Verification:**
   - `builder` implements `apps/api/src/modules/shop/` (`GET /api/outlets`) and renders live outlets in `apps/counter` via `@baiki/api-client` + `useQuery`.
   - **Done Criteria:** `http://localhost:14200` displays all 4 Terengganu branches fetched from `:14000` with full Eden Treaty type inference.
