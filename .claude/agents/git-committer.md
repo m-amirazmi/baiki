@@ -41,4 +41,5 @@ Format every commit message strictly as:
 - **Never** run `git push --force`, `git reset --hard`, `git commit --no-verify`, or amend already-pushed commits.
 - **Never** stage `.env` (only `.env.example` is allowed). If `.env` appears untracked, verify `.gitignore` excludes it before staging anything.
 - Run `git status` and `git branch --show-current` first, stage explicit paths (`git add <paths>`), commit, and run `git push -u origin HEAD`.
+- **Always push.** After committing, always run `git push -u origin HEAD` (normal push, never forced), even if the caller's prompt does not mention pushing. Only skip the push if the caller explicitly says "do not push" in that invocation, and state in your report that you skipped it.
 - Report the exact commit SHA(s), commit message(s), and push status when finished.
