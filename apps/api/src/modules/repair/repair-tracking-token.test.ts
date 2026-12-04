@@ -108,6 +108,19 @@ describe("client tracking token on intake", () => {
     expect(await rowsByMutation(b.clientMutationId)).toHaveLength(1);
   });
 
+  test("concurrent posts sharing one token: one 201, rest 409, one row", async () => {
+    const token = generateRepairToken();
+    const bodies = [1, 2, 3, 4, 5].map(() => body({ trackingToken: token }));
+    const results = await Promise.all(bodies.map((b) => post(counter, b)));
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409, 409, 409]);
+    for (const res of results.filter((r) => r.status === 409)) {
+      expect((await json<{ error: { code: string } }>(res)).error.code).toBe("TRACKING_TOKEN_CONFLICT");
+    }
+    const rows = await db.select().from(repairTickets).where(eq(repairTickets.trackingToken, token));
+    expect(rows).toHaveLength(1);
+  });
+
   test("clientMutationId from another outlet -> 409 CLIENT_MUTATION_CONFLICT", async () => {
     const b = body({ trackingToken: generateRepairToken() });
     expect((await post(counter, b)).status).toBe(201);

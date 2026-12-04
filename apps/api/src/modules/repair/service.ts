@@ -146,13 +146,23 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
   return ticket.id;
 }
 
+/** Server-generated tracking tokens that race on the unique index are retried once with a fresh token. */
+async function insertWithServerTokenRetry(actor: RepairActor, input: CreateRepairInput): Promise<string> {
+  try {
+    return await db.transaction((tx) => insertRepair(tx, actor, input));
+  } catch (err) {
+    if (input.trackingToken || !isUniqueViolation(err, "repair_tickets_tracking_token_unique")) throw err;
+    return db.transaction((tx) => insertRepair(tx, actor, input));
+  }
+}
+
 export async function createRepair(actor: RepairActor, input: CreateRepairInput): Promise<CreateResult> {
   if (input.clientMutationId) {
     const prior = await findByMutationId(input.clientMutationId, actor);
     if (prior) return { repair: prior, created: false };
   }
   try {
-    const id = await db.transaction((tx) => insertRepair(tx, actor, input));
+    const id = await insertWithServerTokenRetry(actor, input);
     return { repair: await getRepairDetail(id, actor), created: true };
   } catch (err) {
     const mutationRace = isUniqueViolation(err, "repair_tickets_client_mutation_id_unique");
