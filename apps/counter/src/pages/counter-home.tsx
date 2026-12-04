@@ -12,18 +12,19 @@ import {
   SegmentedToggle,
   Skeleton,
   StatusChip,
+  useT,
   useTheme,
 } from "@baiki/ui";
 import { RefreshCwIcon } from "lucide-react";
 import { api } from "../lib/api";
 
-const THEME_OPTIONS = [
-  { value: "dark", label: "Dark" },
-  { value: "light", label: "Light" },
-] as const;
-
 export function CounterHomePage() {
+  const { t } = useT();
   const { resolvedTheme, setTheme } = useTheme();
+  const themeOptions = [
+    { value: "dark", label: t("common.themeDark") },
+    { value: "light", label: t("common.themeLight") },
+  ] as const;
   const { data: outlets, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["outlets"],
     queryFn: async () => {
@@ -38,21 +39,21 @@ export function CounterHomePage() {
   return (
     <div className="afix-grid-bg mx-auto flex min-h-dvh max-w-5xl flex-col gap-6 p-6">
       <PageHeader
-        eyebrow="Counter system • Baiki POS"
-        title="Baiki Counter"
-        description="Active outlets loaded via Eden Treaty + TanStack Query"
+        eyebrow={t("pos.eyebrow")}
+        title={t("pos.title")}
+        description={t("pos.description")}
         actions={
           <>
             <ConnectionIndicator />
             <SegmentedToggle
-              aria-label="Theme"
-              options={THEME_OPTIONS}
+              aria-label={t("common.theme")}
+              options={themeOptions}
               value={resolvedTheme}
               onValueChange={setTheme}
             />
             <Button type="button" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
               <RefreshCwIcon />
-              Refresh
+              {t("common.refresh")}
             </Button>
           </>
         }
@@ -64,7 +65,7 @@ export function CounterHomePage() {
         </div>
       ) : error ? (
         <p role="alert" className="text-destructive">
-          {error instanceof Error ? error.message : "Unknown error"}
+          {error instanceof Error ? error.message : t("common.unknownError")}
         </p>
       ) : outlets && outlets.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -75,13 +76,13 @@ export function CounterHomePage() {
               </CardHeader>
               <CardContent className="flex items-center justify-between gap-2">
                 <Badge variant="outline">{outlet.code}</Badge>
-                <StatusChip tone="ok">Branch active</StatusChip>
+                <StatusChip tone="ok">{t("pos.branchActive")}</StatusChip>
               </CardContent>
             </Card>
           ))}
         </div>
       ) : (
-        <EmptyState>No outlets found.</EmptyState>
+        <EmptyState>{t("pos.noOutlets")}</EmptyState>
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrandLogo, ConnectionIndicator, PinPad, StatusChip, useOnlineStatus } from "@baiki/ui";
+import { BrandLogo, ConnectionIndicator, PinPad, StatusChip, useOnlineStatus, useT } from "@baiki/ui";
 import type { TerminalStateDto } from "@baiki/shared";
 import { ApiRequestError } from "../lib/api-error";
 import { useUnlock } from "../lib/auth";
@@ -8,6 +8,7 @@ import { OfflineNotice } from "./offline-notice";
 
 /** Full-screen shift lock. Unlocking is server-only (Argon2id PIN), so offline shows a disabled state. */
 export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
+  const { t } = useT();
   const online = useOnlineStatus();
   const unlock = useUnlock();
   const terminalName = useTerminalName(terminal.terminalId);
@@ -24,9 +25,9 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
   };
 
   return (
-    <div className="afix-top-bar afix-grid-bg flex min-h-dvh flex-col">
+    <div data-testid="pin-lock" className="afix-top-bar afix-grid-bg flex min-h-dvh flex-col">
       <div className="flex items-center justify-between gap-4 p-4">
-        <StatusChip tone="attention">Counter locked</StatusChip>
+        <StatusChip tone="attention">{t("pin.lockedTitle")}</StatusChip>
         <ConnectionIndicator />
       </div>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-4">
@@ -36,7 +37,7 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
             {terminalName} • {terminal.outlet.code}
           </p>
           <h1 className="text-2xl font-extrabold uppercase tracking-tight">{terminal.outlet.name}</h1>
-          <p className="text-sm text-muted-foreground">Enter your 4-digit PIN to start your shift.</p>
+          <p className="text-sm text-muted-foreground">{t("pin.enterPin")}</p>
         </header>
         <section className="border bg-card p-5">
           {online ? (
@@ -47,9 +48,7 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
               error={unlock.error?.message}
             />
           ) : (
-            <OfflineNotice>
-              PIN unlock needs a network connection. Reconnect to the shop Wi-Fi to unlock this counter.
-            </OfflineNotice>
+            <OfflineNotice>{t("pin.unlockOffline")}</OfflineNotice>
           )}
         </section>
       </main>

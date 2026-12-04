@@ -9,6 +9,7 @@ import {
   Skeleton,
   StatusBadge,
   useIsPhone,
+  useT,
 } from "@baiki/ui";
 import { MessageCircleIcon } from "lucide-react";
 import { formatSen } from "@baiki/shared";
@@ -26,6 +27,7 @@ interface RepairDetailDrawerProps {
 }
 
 export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetailDrawerProps) {
+  const { t, locale } = useT();
   const isPhone = useIsPhone();
   const { terminal } = useSession();
   const technicians = useTechnicians(terminal.outlet.id);
@@ -41,8 +43,8 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
     <Sheet open={repairId !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
       <SheetContent side={isPhone ? "full" : "right"} className="w-full sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle className="font-mono">{repair?.ticketNumber ?? "Repair ticket"}</SheetTitle>
-          <SheetDescription>{repair ? repair.deviceLabel : "Loading ticket details"}</SheetDescription>
+          <SheetTitle className="font-mono">{repair?.ticketNumber ?? t("repairs.ticketFallback")}</SheetTitle>
+          <SheetDescription>{repair ? repair.deviceLabel : t("repairs.loadingDetails")}</SheetDescription>
         </SheetHeader>
         {detail.isPending ? (
           <Skeleton className="h-48 w-full" />
@@ -55,14 +57,14 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
             <StatusBadge status={repair.status} className="self-start" />
             <dl className="grid gap-3 text-sm">
               {[
-                ["Customer", `${repair.customerName} (+${repair.customerPhone})`],
-                ["IMEI / serial", repair.imeiOrSerial ?? "-"],
-                ["Issue", repair.reportedIssue],
-                ["Diagnostic notes", repair.diagnosticNotes ?? "-"],
-                ["Estimate", formatSen(repair.estimatedCostSen)],
-                ["Deposit", formatSen(repair.depositPaidSen)],
-                ["Final total", formatSen(repair.finalTotalSen)],
-                ["Created", formatDateTime(repair.createdAt)],
+                [t("common.customer"), t("intake.customerWithPhone", { name: repair.customerName, phone: repair.customerPhone })],
+                [t("common.imei"), repair.imeiOrSerial ?? "-"],
+                [t("common.issue"), repair.reportedIssue],
+                [t("repairs.diagnosticNotes"), repair.diagnosticNotes ?? "-"],
+                [t("common.estimate"), formatSen(repair.estimatedCostSen)],
+                [t("common.deposit"), formatSen(repair.depositPaidSen)],
+                [t("repairs.finalTotal"), formatSen(repair.finalTotalSen)],
+                [t("common.created"), formatDateTime(repair.createdAt, locale)],
               ].map(([label, value]) => (
                 <div key={label} className="flex flex-col gap-1 border-b pb-2">
                   <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{label}</dt>
@@ -71,12 +73,12 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
               ))}
             </dl>
             <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-bold uppercase tracking-wider">Status log</h3>
+              <h3 className="text-sm font-bold uppercase tracking-wider">{t("repairs.statusLog")}</h3>
               <ul className="flex flex-col gap-1 text-sm">
                 {repair.statusLogs.map((log) => (
                   <li key={log.id} className="flex justify-between gap-2">
-                    <span>{log.toStatus.replaceAll("_", " ")}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{formatDateTime(log.createdAt)}</span>
+                    <span>{t(`status.${log.toStatus}`)}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{formatDateTime(log.createdAt, locale)}</span>
                   </li>
                 ))}
               </ul>
@@ -95,7 +97,7 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
               }
             >
               <MessageCircleIcon />
-              Technician handoff
+              {t("common.technicianHandoff")}
             </Button>
           </div>
         ) : null}

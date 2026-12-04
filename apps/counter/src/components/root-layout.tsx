@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Skeleton } from "@baiki/ui";
+import { Button, Skeleton, useT } from "@baiki/ui";
 import { RefreshCwIcon } from "lucide-react";
 import { meQuery } from "../lib/queries";
 import { SessionProvider } from "../lib/session";
@@ -10,6 +10,7 @@ import { PinLockOverlay } from "./pin-lock-overlay";
 
 /** Gate: unbound terminal -> /bind, locked shift -> PIN overlay, unlocked -> shell. */
 export function RootLayout() {
+  const { t } = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: me, error, isPending, refetch, isFetching } = useQuery(meQuery());
 
@@ -28,13 +29,10 @@ export function RootLayout() {
     return (
       <div className="afix-top-bar flex min-h-dvh flex-col items-center justify-center gap-4 p-6">
         <div className="flex w-full max-w-md flex-col gap-4">
-          <OfflineNotice>
-            This counter has not synced yet and the server is unreachable. Connect to the network once to load the
-            branch binding.
-          </OfflineNotice>
+          <OfflineNotice>{t("shell.notSynced")}</OfflineNotice>
           <Button type="button" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
             <RefreshCwIcon />
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       </div>

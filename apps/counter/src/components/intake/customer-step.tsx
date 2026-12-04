@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FormField, Input, PhoneInput, useOnlineStatus } from "@baiki/ui";
+import { FormField, Input, PhoneInput, useOnlineStatus, useT } from "@baiki/ui";
 import { api } from "../../lib/api";
 import { unwrap } from "../../lib/api-error";
 import { isValidPhone } from "../../lib/intake-draft";
@@ -8,6 +8,7 @@ import type { StepProps } from "./step-props";
 
 /** Repeat customers are autofilled by phone. Lookup is server-only, so offline it is skipped. */
 export function CustomerStep({ draft, onChange }: StepProps) {
+  const { t } = useT();
   const online = useOnlineStatus();
   const valid = isValidPhone(draft.phone);
   const lookup = useQuery({
@@ -25,25 +26,25 @@ export function CustomerStep({ draft, onChange }: StepProps) {
   }, [found, draft.customerName, onChange]);
 
   const phoneNote = !online
-    ? "Offline: repeat-customer lookup is unavailable."
+    ? t("intake.lookupOffline")
     : lookup.isFetching
-      ? "Looking up customer..."
+      ? t("intake.lookupSearching")
       : found
-        ? `Returning customer: ${found.name}`
+        ? t("intake.returningCustomer", { name: found.name })
         : undefined;
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <FormField
-        label="WhatsApp phone"
+        label={t("intake.whatsappPhone")}
         helper={phoneNote}
-        error={draft.phone !== "" && !valid ? "Enter a valid Malaysian number, e.g. 0123456789" : undefined}
+        error={draft.phone !== "" && !valid ? t("intake.phoneInvalid") : undefined}
       >
         {(control) => (
           <PhoneInput {...control} value={draft.phone} onValueChange={(phone) => onChange({ phone })} />
         )}
       </FormField>
-      <FormField label="Customer name">
+      <FormField label={t("intake.customerName")}>
         {(control) => (
           <Input
             {...control}

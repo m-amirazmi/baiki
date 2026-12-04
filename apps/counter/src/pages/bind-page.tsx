@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BrandLogo, ConnectionIndicator, Skeleton, StatusChip } from "@baiki/ui";
+import { BrandLogo, ConnectionIndicator, Skeleton, StatusChip, useT } from "@baiki/ui";
 import { BindForm } from "../components/bind-form";
 import { BindStatusCards } from "../components/bind-status-cards";
 import { OfflineNotice } from "../components/offline-notice";
 import { meQuery, outletsQuery } from "../lib/queries";
 
 export function BindPage() {
+  const { t } = useT();
   const outlets = useQuery(outletsQuery());
   const me = useQuery(meQuery());
   const [outletId, setOutletId] = useState("");
@@ -17,14 +18,14 @@ export function BindPage() {
       <div className="mx-auto grid w-full max-w-6xl flex-1 content-center gap-10 p-6 lg:grid-cols-2">
         <section className="flex flex-col justify-center gap-6">
           <BrandLogo className="h-14 self-start" />
-          <StatusChip tone="attention">Counter system • Baiki POS</StatusChip>
+          <StatusChip tone="attention">{t("bind.eyebrow")}</StatusChip>
           <h1 className="text-4xl font-extrabold uppercase leading-none tracking-tight md:text-6xl">
-            Bind this
+            {t("bind.titleLine1")}
             <br />
-            counter
+            {t("bind.titleLine2")}
           </h1>
           <p className="max-w-md text-muted-foreground">
-            Link this device to one AfixGadget branch. Staff then switch shifts with a 4-digit PIN.
+            {t("bind.subtitle")}
           </p>
           <BindStatusCards terminal={terminal} outlets={outlets.data ?? []} selectedOutletId={outletId} />
         </section>
@@ -39,14 +40,14 @@ export function BindPage() {
           ) : outlets.data ? (
             <BindForm outlets={outlets.data} outletId={outletId} onOutletChange={setOutletId} />
           ) : (
-            <OfflineNotice>Branches could not be loaded. Connect to the network to bind this terminal.</OfflineNotice>
+            <OfflineNotice>{t("bind.branchesUnavailable")}</OfflineNotice>
           )}
         </section>
       </div>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t p-4 font-mono text-xs text-muted-foreground">
-        <span>BAIKI COUNTER v0.0.0</span>
+        <span className="uppercase">{t("bind.version")}</span>
         <ConnectionIndicator />
-        <span>[ENTER] SUBMIT</span>
+        <span className="uppercase">{t("bind.submitHint")}</span>
       </footer>
     </div>
   );

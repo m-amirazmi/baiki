@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Button, PageHeader, Skeleton, StepperTabs, StickyFooterNav } from "@baiki/ui";
+import { Button, PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
 import { formatSen } from "@baiki/shared";
 import { BrandModelStep } from "../components/intake/brand-model-step";
 import { CustomerStep } from "../components/intake/customer-step";
@@ -24,6 +24,7 @@ import { useSession } from "../lib/session-context";
 import { uuidv7 } from "../lib/uuid";
 
 export function IntakePage() {
+  const { t } = useT();
   const { terminal } = useSession();
   const taxonomy = useTaxonomy("REPAIR");
   const shop = useShopSettings();
@@ -74,7 +75,7 @@ export function IntakePage() {
       setSubmittedId(payload.clientMutationId);
       if (navigator.onLine) void processOutbox();
     } catch (cause) {
-      setSubmitError(cause instanceof Error ? cause.message : "Could not save the ticket on this device");
+      setSubmitError(cause instanceof Error ? cause.message : t("intake.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -85,11 +86,11 @@ export function IntakePage() {
   }
 
   const rows = [
-    { label: "Device", value: label || "-" },
-    { label: "Issue", value: draft.reportedIssue.trim() || "-" },
-    { label: "Customer", value: draft.customerName.trim() || "-" },
-    { label: "Estimate", value: formatSen(draft.estimatedCostSen), mono: true },
-    { label: "Deposit", value: formatSen(draft.depositPaidSen), mono: true },
+    { label: t("common.device"), value: label || "-" },
+    { label: t("common.issue"), value: draft.reportedIssue.trim() || "-" },
+    { label: t("common.customer"), value: draft.customerName.trim() || "-" },
+    { label: t("common.estimate"), value: formatSen(draft.estimatedCostSen), mono: true },
+    { label: t("common.deposit"), value: formatSen(draft.depositPaidSen), mono: true },
   ];
 
   const body = () => {
@@ -115,18 +116,22 @@ export function IntakePage() {
     <div className="flex min-h-full flex-col">
       <div className="flex flex-col gap-4 p-4 md:p-6">
         <PageHeader
-          eyebrow="Counter system • Repair intake"
-          title="New repair ticket"
-          actions={<span className="font-mono text-sm text-muted-foreground">STEP {step + 1} OF {INTAKE_STEPS.length}</span>}
+          eyebrow={t("intake.eyebrow")}
+          title={t("intake.title")}
+          actions={
+            <span className="font-mono text-sm uppercase text-muted-foreground">
+              {t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}
+            </span>
+          }
         />
-        <StepperTabs steps={[...INTAKE_STEPS]} current={step} onStepClick={setStep} />
+        <StepperTabs steps={INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }))} current={step} onStepClick={setStep} />
       </div>
       <div className="grid flex-1 content-start gap-6 px-4 pb-6 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {taxonomy.isPending ? (
             <Skeleton className="h-64 w-full" />
           ) : taxonomy.error ? (
-            <OfflineNotice>Device list not available yet. Connect to the network once to download it.</OfflineNotice>
+            <OfflineNotice>{t("intake.deviceListUnavailable")}</OfflineNotice>
           ) : (
             body()
           )}
@@ -138,7 +143,7 @@ export function IntakePage() {
                 </p>
               ) : null}
               <Button type="button" size="xl" disabled={saving || !shop.data} onClick={() => void submit()}>
-                Create ticket
+                {t("intake.createTicket")}
               </Button>
             </div>
           ) : null}

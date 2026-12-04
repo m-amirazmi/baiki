@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
   useOnlineStatus,
+  useT,
 } from "@baiki/ui";
 import { REPAIR_STATUSES, type RepairStatus } from "@baiki/shared";
 import { RepairDetailDrawer } from "../components/repair-detail-drawer";
@@ -24,6 +25,7 @@ import { useSession } from "../lib/session-context";
 const PAGE_SIZE = 20;
 
 export function RepairsPage() {
+  const { t } = useT();
   const online = useOnlineStatus();
   const { terminal, staff } = useSession();
   const [status, setStatus] = useState<RepairStatus | "ALL">("ALL");
@@ -55,15 +57,15 @@ export function RepairsPage() {
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
-      <PageHeader eyebrow="Counter system • Repairs" title="Repair history" description={terminal.outlet.name} />
+      <PageHeader eyebrow={t("repairs.eyebrow")} title={t("repairs.title")} description={terminal.outlet.name} />
       {!online ? (
-        <OfflineNotice>Repair history is read from the server. Tickets saved offline sync when you reconnect.</OfflineNotice>
+        <OfflineNotice>{t("repairs.offlineNote")}</OfflineNotice>
       ) : null}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
         <Input
           type="search"
-          aria-label="Search repairs"
-          placeholder="Ticket, customer, phone, device, IMEI"
+          aria-label={t("repairs.searchLabel")}
+          placeholder={t("repairs.searchPlaceholder")}
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -77,14 +79,14 @@ export function RepairsPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label="Status filter">
+          <SelectTrigger aria-label={t("repairs.statusFilter")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All statuses</SelectItem>
+            <SelectItem value="ALL">{t("repairs.allStatuses")}</SelectItem>
             {REPAIR_STATUSES.map((value) => (
               <SelectItem key={value} value={value}>
-                {value.replaceAll("_", " ")}
+                {t(`status.${value}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -102,13 +104,13 @@ export function RepairsPage() {
       />
       <div className="flex items-center justify-between gap-2">
         <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
+          {t("common.previous")}
         </Button>
         <span className="font-mono text-sm">
           {page} / {totalPages}
         </span>
         <Button type="button" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
-          Next
+          {t("common.next")}
         </Button>
       </div>
       <RepairDetailDrawer repairId={selectedId} onClose={() => setSelectedId(null)} onHandoff={setHandoff} />

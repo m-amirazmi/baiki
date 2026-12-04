@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Button, EmptyState, ThermalReceipt80mm, type ReceiptShopInfo } from "@baiki/ui";
+import { Button, EmptyState, ThermalReceipt80mm, useT, type ReceiptShopInfo } from "@baiki/ui";
 import { MessageCircleIcon, PlusIcon, PrinterIcon } from "lucide-react";
 import { counterDb } from "../../lib/db";
 import { trackerUrl } from "../../lib/format";
@@ -16,9 +16,10 @@ interface IntakeReceiptViewProps {
 
 /** Prints from the local outbox row, so it works offline. Server numbers/tokens appear once synced. */
 export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: IntakeReceiptViewProps) {
+  const { t } = useT();
   const entry = useLiveQuery(() => counterDb.outbox.get(clientMutationId), [clientMutationId]);
   const [handoff, setHandoff] = useState<HandoffTarget | null>(null);
-  if (!entry) return <EmptyState>Loading receipt...</EmptyState>;
+  if (!entry) return <EmptyState>{t("intake.loadingReceipt")}</EmptyState>;
 
   const { receipt, result } = entry;
   const synced = entry.status === "SYNCED" && result !== null;
@@ -27,18 +28,18 @@ export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: Intak
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
       <header className="afix-accent-bar flex flex-col gap-3 border bg-card p-5">
-        <h1 className="text-2xl font-extrabold uppercase tracking-tight">Ticket created</h1>
+        <h1 className="text-2xl font-extrabold uppercase tracking-tight">{t("intake.ticketCreated")}</h1>
         <OutboxStateChip entry={entry} />
         {!synced ? (
           <p className="text-sm text-muted-foreground">
-            Saved on this device. The ticket number and tracking QR are finalised once it syncs.
+            {t("intake.savedOnDevice")}
           </p>
         ) : null}
       </header>
       <div className="flex flex-wrap gap-2 print:hidden">
         <Button type="button" onClick={() => window.print()}>
           <PrinterIcon />
-          Print 80mm ticket
+          {t("intake.print")}
         </Button>
         <Button
           type="button"
@@ -56,15 +57,15 @@ export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: Intak
           }
         >
           <MessageCircleIcon />
-          Technician handoff
+          {t("common.technicianHandoff")}
         </Button>
         <Button type="button" variant="outline" onClick={onNewIntake}>
           <PlusIcon />
-          New intake
+          {t("intake.newIntake")}
         </Button>
       </div>
       {!synced ? (
-        <p className="text-sm text-muted-foreground print:hidden">Technician handoff is available once the ticket syncs.</p>
+        <p className="text-sm text-muted-foreground print:hidden">{t("intake.handoffAfterSync")}</p>
       ) : null}
       <div className="overflow-x-auto">
         <ThermalReceipt80mm

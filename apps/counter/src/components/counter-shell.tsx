@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AppShell, Badge, BrandLogo, Button, ConnectionIndicator, type NavGroup } from "@baiki/ui";
+import { AppShell, Badge, BrandLogo, Button, ConnectionIndicator, LocaleToggle, useT, type NavGroup } from "@baiki/ui";
 import { ClipboardListIcon, LockIcon, ShoppingCartIcon, WrenchIcon } from "lucide-react";
 import { useLock } from "../lib/auth";
 import { usePendingCount, useOutboxSync } from "../lib/use-outbox";
@@ -8,26 +8,33 @@ import { useSession, useTerminalName } from "../lib/session-context";
 import { StaffMenu } from "./staff-menu";
 import { ThemeToggle } from "./theme-toggle";
 
-const renderThemeToggle = ({ rail }: { rail: boolean }) => <ThemeToggle rail={rail} />;
+const renderFooter = ({ rail }: { rail: boolean }) => (
+  <>
+    <LocaleToggle rail={rail} />
+    <ThemeToggle rail={rail} />
+  </>
+);
 
 const TARGETS = { pos: "/", intake: "/intake", repairs: "/repairs" } as const;
 
 function useNav(): NavGroup[] {
+  const { t } = useT();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const active = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
   return [
     {
-      label: "Operations",
+      label: t("nav.operations"),
       items: [
-        { key: "pos", label: "Point of Sale", icon: <ShoppingCartIcon />, href: TARGETS.pos, active: active(TARGETS.pos) },
-        { key: "intake", label: "Repair Intake", icon: <WrenchIcon />, href: TARGETS.intake, active: active(TARGETS.intake) },
-        { key: "repairs", label: "Repair History", icon: <ClipboardListIcon />, href: TARGETS.repairs, active: active(TARGETS.repairs) },
+        { key: "pos", label: t("nav.pos"), icon: <ShoppingCartIcon />, href: TARGETS.pos, active: active(TARGETS.pos) },
+        { key: "intake", label: t("nav.intake"), icon: <WrenchIcon />, href: TARGETS.intake, active: active(TARGETS.intake) },
+        { key: "repairs", label: t("nav.repairs"), icon: <ClipboardListIcon />, href: TARGETS.repairs, active: active(TARGETS.repairs) },
       ],
     },
   ];
 }
 
 export function CounterShell({ children }: { children: ReactNode }) {
+  const { t } = useT();
   const { terminal } = useSession();
   const terminalName = useTerminalName(terminal.terminalId);
   const nav = useNav();
@@ -48,7 +55,7 @@ export function CounterShell({ children }: { children: ReactNode }) {
           </Link>
         );
       }}
-      sidebarFooter={renderThemeToggle}
+      sidebarFooter={renderFooter}
       headerLeft={
         <div className="flex min-w-0 items-center gap-2">
           <Badge className="shrink-0 font-mono">{terminal.outlet.code}</Badge>
@@ -65,12 +72,12 @@ export function CounterShell({ children }: { children: ReactNode }) {
           <Button
             type="button"
             variant="destructive"
-            aria-label="Lock counter"
+            aria-label={t("shell.lockCounter")}
             disabled={lock.isPending}
             onClick={() => lock.mutate(terminal)}
           >
             <LockIcon />
-            <span className="max-lg:hidden">Lock counter</span>
+            <span className="max-lg:hidden">{t("shell.lockCounter")}</span>
           </Button>
         </>
       }

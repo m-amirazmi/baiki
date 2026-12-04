@@ -1,13 +1,13 @@
-import { myPhoneSchema, type CategoryTree, type CreateRepairInput } from "@baiki/shared";
+import { myPhoneSchema, type CategoryTree, type CreateRepairInput, type TranslationKey } from "@baiki/shared";
 
 export const INTAKE_STEPS = [
-  { key: "device", label: "Device type" },
-  { key: "model", label: "Brand & model" },
-  { key: "issue", label: "Issue" },
-  { key: "customer", label: "Customer" },
-  { key: "terms", label: "Tech & terms" },
-  { key: "summary", label: "Summary" },
-] as const;
+  { key: "device", labelKey: "intake.step.device" },
+  { key: "model", labelKey: "intake.step.model" },
+  { key: "issue", labelKey: "intake.step.issue" },
+  { key: "customer", labelKey: "intake.step.customer" },
+  { key: "terms", labelKey: "intake.step.terms" },
+  { key: "summary", labelKey: "intake.step.summary" },
+] as const satisfies readonly { key: string; labelKey: TranslationKey }[];
 
 export interface IntakeDraft {
   categoryId: string | null;

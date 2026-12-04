@@ -1,4 +1,4 @@
-import { Badge, StatusChip } from "@baiki/ui";
+import { Badge, StatusChip, useT } from "@baiki/ui";
 import type { OutletDto, TerminalStateDto } from "@baiki/shared";
 
 export function BindStatusCards({
@@ -10,28 +10,29 @@ export function BindStatusCards({
   outlets: OutletDto[];
   selectedOutletId: string;
 }) {
+  const { t } = useT();
   const selected = outlets.find((outlet) => outlet.id === selectedOutletId);
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <section className="afix-accent-bar flex flex-col gap-2 border bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Terminal status</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("bind.terminalStatus")}</p>
           {terminal ? (
-            <StatusChip tone="ok">Terminal active</StatusChip>
+            <StatusChip tone="ok">{t("bind.terminalActive")}</StatusChip>
           ) : (
-            <StatusChip tone="attention">Activation required</StatusChip>
+            <StatusChip tone="attention">{t("bind.activationRequired")}</StatusChip>
           )}
         </section>
         <section className="afix-accent-bar flex flex-col gap-2 border bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Branch</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("bind.branch")}</p>
           <p className="truncate text-base font-bold uppercase">
-            {terminal ? terminal.outlet.name : (selected?.name ?? "Not selected")}
+            {terminal ? terminal.outlet.name : (selected?.name ?? t("bind.notSelected"))}
           </p>
         </section>
       </div>
       {outlets.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Registered branches</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{t("bind.registeredBranches")}</p>
           <ul className="flex flex-wrap gap-2">
             {outlets.map((outlet) => (
               <li key={outlet.id}>

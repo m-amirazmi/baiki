@@ -8,6 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useT,
 } from "@baiki/ui";
 import { formatSen, type RepairListItem } from "@baiki/shared";
 import { formatDateTime } from "../lib/format";
@@ -19,19 +20,20 @@ interface RepairHistoryTableProps {
 }
 
 export function RepairHistoryTable({ items, loading, onSelect }: RepairHistoryTableProps) {
+  const { t, locale } = useT();
   if (loading) return <Skeleton className="h-64 w-full" />;
-  if (!items || items.length === 0) return <EmptyState>No repair tickets match these filters.</EmptyState>;
+  if (!items || items.length === 0) return <EmptyState>{t("repairs.empty")}</EmptyState>;
   return (
     <div className="overflow-x-auto border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Ticket</TableHead>
-            <TableHead>Customer</TableHead>
-            <TableHead>Device</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Estimate</TableHead>
-            <TableHead>Created</TableHead>
+            <TableHead>{t("common.ticket")}</TableHead>
+            <TableHead>{t("common.customer")}</TableHead>
+            <TableHead>{t("common.device")}</TableHead>
+            <TableHead>{t("common.status")}</TableHead>
+            <TableHead className="text-right">{t("common.estimate")}</TableHead>
+            <TableHead>{t("common.created")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -53,7 +55,7 @@ export function RepairHistoryTable({ items, loading, onSelect }: RepairHistoryTa
                 <StatusBadge status={item.status} />
               </TableCell>
               <TableCell className="text-right font-mono">{formatSen(item.estimatedCostSen)}</TableCell>
-              <TableCell className="whitespace-nowrap text-sm">{formatDateTime(item.createdAt)}</TableCell>
+              <TableCell className="whitespace-nowrap text-sm">{formatDateTime(item.createdAt, locale)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

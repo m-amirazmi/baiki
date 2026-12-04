@@ -1,4 +1,4 @@
-import { Button, StatusChip, type StatusTone } from "@baiki/ui";
+import { Button, StatusChip, useT, type StatusTone } from "@baiki/ui";
 import { RotateCcwIcon } from "lucide-react";
 import type { OutboxEntry, OutboxStatus } from "../lib/db";
 import { processOutbox, retryEntry } from "../lib/outbox";
@@ -12,9 +12,14 @@ const TONES: Record<OutboxStatus, StatusTone> = {
 
 /** QUEUED / SYNCING / SYNCED / FAILED with a retry action for failed rows. */
 export function OutboxStateChip({ entry }: { entry: OutboxEntry }) {
+  const { t } = useT();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <StatusChip tone={TONES[entry.status]}>{entry.status}</StatusChip>
+      <StatusChip tone={TONES[entry.status]}>
+        <span data-testid="outbox-state" data-state={entry.status}>
+          {t(`outbox.${entry.status}`)}
+        </span>
+      </StatusChip>
       {entry.error ? <span className="text-sm text-muted-foreground">{entry.error}</span> : null}
       {entry.status === "FAILED" ? (
         <Button
@@ -23,7 +28,7 @@ export function OutboxStateChip({ entry }: { entry: OutboxEntry }) {
           onClick={() => void retryEntry(entry.clientMutationId).then(() => processOutbox())}
         >
           <RotateCcwIcon />
-          Retry
+          {t("common.retry")}
         </Button>
       ) : null}
     </div>

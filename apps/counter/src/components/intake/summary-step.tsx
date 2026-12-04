@@ -1,4 +1,5 @@
 import { formatSen } from "@baiki/shared";
+import { useT } from "@baiki/ui";
 import type { IntakeDraft } from "../../lib/intake-draft";
 
 interface SummaryStepProps {
@@ -9,19 +10,20 @@ interface SummaryStepProps {
 
 /** Final read-through before CREATE TICKET. The side panel shows the same numbers. */
 export function SummaryStep({ draft, deviceLabel, techName }: SummaryStepProps) {
+  const { t } = useT();
   const rows: [string, string][] = [
-    ["Device", deviceLabel],
-    ["IMEI / serial", draft.imei.trim() || "-"],
-    ["Issue", draft.reportedIssue.trim()],
-    ["Customer", `${draft.customerName.trim()} (+${draft.phone})`],
-    ["Technician", techName ?? "Unassigned"],
-    ["Estimate", formatSen(draft.estimatedCostSen)],
-    ["Deposit", formatSen(draft.depositPaidSen)],
+    [t("common.device"), deviceLabel],
+    [t("common.imei"), draft.imei.trim() || "-"],
+    [t("common.issue"), draft.reportedIssue.trim()],
+    [t("common.customer"), t("intake.customerWithPhone", { name: draft.customerName.trim(), phone: draft.phone })],
+    [t("common.technician"), techName ?? t("common.unassigned")],
+    [t("common.estimate"), formatSen(draft.estimatedCostSen)],
+    [t("common.deposit"), formatSen(draft.depositPaidSen)],
   ];
   return (
     <section className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        Check the details with the customer. The ticket is saved on this device first and synced when online.
+        {t("intake.summaryNote")}
       </p>
       <dl className="grid gap-px border bg-border md:grid-cols-2">
         {rows.map(([label, value]) => (
@@ -32,7 +34,7 @@ export function SummaryStep({ draft, deviceLabel, techName }: SummaryStepProps) 
         ))}
       </dl>
       {draft.signature ? (
-        <img src={draft.signature} alt="Customer signature" className="h-24 w-48 border bg-white object-contain" />
+        <img src={draft.signature} alt={t("intake.signature")} className="h-24 w-48 border bg-white object-contain" />
       ) : null}
     </section>
   );
