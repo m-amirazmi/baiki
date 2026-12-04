@@ -1,6 +1,21 @@
 /** Shared Playwright helpers for scripts/visual-check.ts and scripts/e2e.ts. */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { join } from "node:path";
+import { LOCALES, type Locale } from "../../packages/shared/src/enums";
+import { dictionaries, type TranslationKey } from "../../packages/shared/src/i18n";
+
+const requested = (process.env.E2E_LOCALE ?? "EN").toUpperCase();
+/** UI locale under test: `E2E_LOCALE=EN|MS` (default EN). Selectors resolve visible text through the dictionary. */
+export const LOCALE: Locale = LOCALES.find((l) => l === requested) ?? "EN";
+
+/** Visible text for `key` in the locale under test. Only keys without placeholders are used by the scripts. */
+export const tr = (key: TranslationKey, params: Record<string, string | number> = {}): string =>
+  dictionaries[LOCALE][key].replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match));
+
+const escapeRx = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Case-insensitive regex matching the translated text anywhere in an accessible name. */
+export const trRx = (key: TranslationKey, params?: Record<string, string | number>): RegExp =>
+  new RegExp(escapeRx(tr(key, params)), "i");
 
 export const BASE = process.env.COUNTER_URL ?? "http://localhost:14200";
 export const API = process.env.API_URL ?? "http://localhost:14000";
@@ -26,7 +41,11 @@ export interface ControlIssue {
 
 export async function newContext(browser: Browser, theme: string, viewport: Viewport, state?: string) {
   const context = await browser.newContext({ viewport, storageState: state, deviceScaleFactor: 1 });
-  await context.addInitScript((t) => window.localStorage.setItem("baiki-counter-theme", t), theme);
+  await context.addInitScript(([th, loc]) => {
+    window.localStorage.setItem("baiki-counter-theme", th);
+    // Seed only: the E2E locale-toggle step must be able to change it and survive a reload.
+    if (!window.localStorage.getItem("baiki-locale")) window.localStorage.setItem("baiki-locale", loc);
+  }, [theme, LOCALE]);
   return context;
 }
 
@@ -61,19 +80,19 @@ export async function fieldSurfaces(page: Page): Promise<string[]> {
 
 export async function bindTerminal(page: Page, terminalName: string) {
   await page.goto(`${BASE}/bind`);
-  await page.getByLabel("Email").fill(OWNER.email);
-  await page.getByLabel("Password").fill(OWNER.password);
-  await page.getByLabel("Terminal name").fill(terminalName);
+  await page.getByLabel(trRx("bind.email")).fill(OWNER.email);
+  await page.getByLabel(trRx("bind.password")).fill(OWNER.password);
+  await page.getByLabel(trRx("bind.terminalName")).fill(terminalName);
   await page.locator('[data-slot="select-trigger"]').click();
   await page.getByRole("option", { name: /KT-HQ/ }).click();
-  await page.getByRole("button", { name: /bind terminal/i }).click();
+  await page.getByTestId("bind-form").getByRole("button", { name: trRx("bind.submit") }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/bind"));
 }
 
 export async function unlockWithPin(page: Page, pin: string) {
-  await page.getByText(/Enter your 4-digit PIN/i).waitFor();
+  await page.getByTestId("pin-lock").waitFor();
   await page.keyboard.type(pin);
-  await page.getByText(/Enter your 4-digit PIN/i).waitFor({ state: "detached" });
+  await page.getByTestId("pin-lock").waitFor({ state: "detached" });
 }
 
 /** Binds a fresh context as owner, unlocks as FRONTDESK and saves storage (incl. IndexedDB) for later contexts. */
@@ -81,7 +100,7 @@ export async function bindAndUnlockToState(browser: Browser, statePath: string, 
   const context: BrowserContext = await newContext(browser, "dark", VIEWPORTS[2]);
   const page = await context.newPage();
   await bindTerminal(page, "VISUAL-CHECK");
-  await page.getByText(/Enter your 4-digit PIN/i).waitFor();
+  await page.getByTestId("pin-lock").waitFor();
   if (shotPath) await page.screenshot({ path: shotPath });
   await unlockWithPin(page, FRONTDESK_PIN);
   await context.storageState({ path: statePath, indexedDB: true });

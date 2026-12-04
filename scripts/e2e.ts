@@ -5,7 +5,8 @@
  *   Dev servers:   `bun run dev`  (service worker is NOT registered by vite dev, so the SW check is skipped with a warning)
  *   Full incl. SW: `bun run --filter @baiki/counter build && bun run --filter @baiki/counter preview` (serves :14200)
  *                  then `E2E_REQUIRE_SW=1 bun run test:e2e` to make the SW check mandatory.
- * Env: COUNTER_URL, API_URL, E2E_OUT (default scripts/.out, gitignored).
+ * Env: COUNTER_URL, API_URL, E2E_OUT (default scripts/.out, gitignored), E2E_LOCALE=EN|MS (default EN; `bun run test:e2e:all` runs both).
+ * Selectors resolve visible text through the shared dictionary (scripts/lib/browser.ts `tr`/`trRx`), so the same flow runs in either locale.
  *
  * Flow: bind -> PIN 3333 -> 6-step intake -> 80mm receipt (pdf + screenshot + QR) -> history -> detail drawer
  * -> wa.me handoff -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> PWA checks -> visual check.
@@ -14,7 +15,7 @@
 import { chromium, expect, type Page } from "@playwright/test";
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { API, BASE, DEFAULT_OUT, VIEWPORTS, bindTerminal, fieldSurfaces, measureControls, newContext, unlockWithPin, type ControlIssue } from "./lib/browser";
+import { API, BASE, DEFAULT_OUT, LOCALE, VIEWPORTS, bindTerminal, fieldSurfaces, measureControls, newContext, tr, trRx, unlockWithPin, type ControlIssue } from "./lib/browser";
 import { reportVisual, runVisualCheck } from "./visual-check";
 
 const OUT = process.env.E2E_OUT ?? DEFAULT_OUT;
@@ -43,7 +44,10 @@ async function audit(page: Page, where: string) {
   if (surfaces.length > 1) surfaceProblems.push(`${where}: ${surfaces.join(" | ")}`);
 }
 
-const next = (page: Page) => page.getByRole("button", { name: /Continue/ }).click();
+const next = (page: Page) => page.getByRole("button", { name: trRx("common.continue") }).click();
+const outboxState = (page: Page, state: "QUEUED" | "SYNCING" | "SYNCED" | "FAILED") =>
+  page.locator(`[data-testid="outbox-state"][data-state="${state}"]`);
+const navLink = (page: Page, key: "nav.intake" | "nav.repairs") => page.getByRole("link", { name: trRx(key) }).first();
 
 async function fillIntake(page: Page, phone: string, name: string, device: string) {
   await page.getByRole("radio", { name: /Smartphones/ }).click();
@@ -52,16 +56,16 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.getByRole("radio", { name: /Apple/ }).click();
   await page.getByRole("radio", { name: device, exact: true }).click();
   await next(page);
-  await page.getByLabel("Reported issue").fill(`E2E-${RUN} cracked screen`);
+  await page.getByLabel(trRx("intake.reportedIssue")).fill(`E2E-${RUN} cracked screen`);
   await audit(page, "intake step 3");
   await next(page);
-  await page.getByLabel("WhatsApp phone").fill(phone);
-  await page.getByLabel("Customer name").fill(name);
+  await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
+  await page.getByLabel(trRx("intake.customerName")).fill(name);
   await audit(page, "intake step 4");
   await next(page);
   await page.getByRole("radio", { name: /KT Technician/ }).click();
-  await page.getByLabel("Customer has read and accepts the terms").click();
-  const canvas = page.getByLabel("Signature", { exact: true });
+  await page.getByLabel(tr("intake.termsAccept")).click();
+  const canvas = page.getByLabel(tr("signature.label"), { exact: true });
   const box = await canvas.boundingBox();
   if (!box) throw new Error("signature canvas not visible");
   await page.mouse.move(box.x + 30, box.y + 40);
@@ -69,11 +73,11 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.mouse.move(box.x + 120, box.y + 100, { steps: 8 });
   await page.mouse.move(box.x + 200, box.y + 50, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByAltText("Customer signature")).toBeVisible();
+  await expect(page.getByAltText(tr("intake.signature"))).toBeVisible();
   await next(page);
   await expect(page.getByText(`E2E-${RUN} cracked screen`).first()).toBeVisible();
-  await page.getByRole("button", { name: /Create ticket/ }).click();
-  await expect(page.getByRole("heading", { name: "Ticket created" })).toBeVisible();
+  await page.getByRole("button", { name: trRx("intake.createTicket") }).click();
+  await expect(page.getByRole("heading", { name: tr("intake.ticketCreated") })).toBeVisible();
 }
 
 async function apiGet<T>(page: Page, path: string): Promise<T> {
@@ -148,21 +152,23 @@ async function main() {
     console.log(`E2E against ${BASE} (api ${API})`);
     await step("bind terminal", page, async () => {
       await bindTerminal(page, `E2E-${RUN}`);
-      await expect(page.getByText(/Enter your 4-digit PIN/i)).toBeVisible();
+      await expect(page.getByTestId("pin-lock")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", LOCALE.toLowerCase());
     });
     await step("PIN unlock (3333)", page, async () => {
       await unlockWithPin(page, "3333");
     });
     await step("intake 6 steps + create ticket", page, async () => {
-      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await navLink(page, "nav.intake").click();
       await fillIntake(page, phone, customer, "iPhone 14");
       await audit(page, "intake receipt");
     });
     await step("80mm receipt: synced, QR, pdf, screenshot", page, async () => {
-      await expect(page.getByText("SYNCED", { exact: true })).toBeVisible({ timeout: 20_000 });
+      await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 20_000 });
       const receipt = page.locator('[data-print="receipt-80mm"]');
       await expect(receipt.locator("svg")).toHaveCount(1);
       const text = (await receipt.innerText()).trim();
+      expect(text).toContain(tr("receipt.scanToTrack"));
       ticketNumber = /R-\d{4}-\d{4}/.exec(text)?.[0] ?? "";
       if (!ticketNumber) throw new Error("synced receipt has no R-YYMM-XXXX number");
       await receipt.screenshot({ path: join(OUT, "receipt-80mm.png") });
@@ -171,8 +177,8 @@ async function main() {
       if (size < 1000) throw new Error(`receipt pdf too small (${size} bytes)`);
     });
     await step("repair history + detail drawer", page, async () => {
-      await page.getByRole("link", { name: /Repair History/ }).first().click();
-      await page.getByLabel("Search repairs").fill(ticketNumber);
+      await navLink(page, "nav.repairs").click();
+      await page.getByLabel(trRx("repairs.searchLabel")).fill(ticketNumber);
       const row = page.getByRole("row", { name: new RegExp(ticketNumber) });
       await expect(row).toBeVisible();
       await audit(page, "repairs");
@@ -184,8 +190,8 @@ async function main() {
       const id = list.items.find((i) => i.ticketNumber === ticketNumber)?.id;
       if (!id) throw new Error("ticket not found via API");
       const { techToken } = await apiGet<{ techToken: string }>(page, `/api/repairs/${id}`);
-      await page.getByRole("dialog").getByRole("button", { name: /Technician handoff/ }).click();
-      const href = await page.getByRole("link", { name: /Open WhatsApp/ }).getAttribute("href");
+      await page.getByRole("dialog").getByRole("button", { name: trRx("common.technicianHandoff") }).click();
+      const href = await page.getByRole("link", { name: trRx("handoff.openWhatsapp") }).getAttribute("href");
       if (!href) throw new Error("no wa.me link");
       expect(href).toMatch(new RegExp(`^https://wa\\.me/${TECH_PHONE}\\?text=`));
       const text = decodeURIComponent(href.split("?text=")[1] ?? "");
@@ -197,31 +203,41 @@ async function main() {
         await page.waitForTimeout(400);
       }
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await navLink(page, "nav.intake").click();
       await page.getByRole("radio", { name: /Smartphones/ }).click();
       await next(page);
       await page.getByRole("radio", { name: /Apple/ }).click();
       await page.getByRole("radio", { name: "iPhone 14", exact: true }).click();
       await next(page);
-      await page.getByLabel("Reported issue").fill("lookup");
+      await page.getByLabel(trRx("intake.reportedIssue")).fill("lookup");
       await next(page);
-      await page.getByLabel("WhatsApp phone").fill(phone);
-      await expect(page.getByLabel("Customer name")).toHaveValue(customer, { timeout: 10_000 });
-      await page.getByRole("link", { name: /Repair History/ }).first().click();
+      await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
+      await expect(page.getByLabel(trRx("intake.customerName"))).toHaveValue(customer, { timeout: 10_000 });
+      await navLink(page, "nav.repairs").click();
     });
     await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {
-      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await navLink(page, "nav.intake").click();
       await context.setOffline(true);
-      await expect(page.getByText(/^OFFLINE/).first()).toBeVisible();
+      await expect(page.getByText(new RegExp(`^${tr("connection.offline")}`, "i")).first()).toBeVisible();
       await fillIntake(page, `01${RUN.split("").reverse().join("")}`, `E2E Offline ${RUN}`, "iPhone 15 Pro");
-      await expect(page.getByText("QUEUED", { exact: true })).toBeVisible();
-      await expect(page.getByText("PENDING SYNC")).toBeVisible();
+      await expect(outboxState(page, "QUEUED")).toBeVisible();
+      await expect(page.getByTestId("pending-sync")).toBeVisible();
       await page.screenshot({ path: join(OUT, "offline-queued.png") });
     });
     await step("reconnect replays outbox -> SYNCED", page, async () => {
       await context.setOffline(false);
-      await expect(page.getByText("SYNCED", { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByText("PENDING SYNC")).toHaveCount(0);
+      await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("pending-sync")).toHaveCount(0);
+    });
+    await step("locale toggle switches UI and persists across reload", page, async () => {
+      const other = LOCALE === "EN" ? "MS" : "EN";
+      await page.getByRole("radio", { name: other, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", other.toLowerCase());
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("lang", other.toLowerCase());
+      expect(await page.evaluate(() => window.localStorage.getItem("baiki-locale"))).toBe(other);
+      await page.getByRole("radio", { name: LOCALE, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("lang", LOCALE.toLowerCase());
     });
     await step("PWA manifest + icons", page, () => checkPwa(page));
     await step("service worker registers", page, async () => void (await checkServiceWorker(page)));

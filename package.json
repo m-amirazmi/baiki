@@ -8,6 +8,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:e2e": "bun scripts/e2e.ts",
+    "test:e2e:all": "E2E_LOCALE=EN bun scripts/e2e.ts && E2E_LOCALE=MS bun scripts/e2e.ts",
     "visual-check": "bun scripts/visual-check.ts",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "db:generate": "bun --filter @baiki/db db:generate",
