@@ -6,6 +6,8 @@ export type HttpStatus = 400 | 401 | 403 | 404 | 409 | 429;
 export interface HttpErrorExtra {
   retryAfterSeconds?: number;
   remainingAttempts?: number;
+  available?: number;
+  conflicts?: string[];
 }
 
 export class HttpError extends Error {

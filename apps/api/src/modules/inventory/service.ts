@@ -1,6 +1,6 @@
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@baiki/db";
-import { catalogItems, outletStock, outlets } from "@baiki/db/schema";
+import { catalogItems, outletStock, outlets, serializedUnits } from "@baiki/db/schema";
 import type {
   CreateCatalogItemInput,
   InventoryItemDto,
@@ -10,6 +10,8 @@ import type {
 } from "@baiki/shared";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { HttpError } from "../../lib/errors";
+
+export { applyStockMovement, lockStockRows, ownerOverride } from "./stock-engine";
 
 type ItemRow = typeof catalogItems.$inferSelect;
 
@@ -133,6 +135,22 @@ export async function createItem(input: CreateCatalogItemInput): Promise<Invento
   return getItem(id);
 }
 
+async function assertNoStock(tx: Pick<typeof db, "select">, itemId: string): Promise<void> {
+  const [nonZero] = await tx
+    .select({ id: outletStock.id })
+    .from(outletStock)
+    .where(and(eq(outletStock.itemId, itemId), ne(outletStock.quantity, 0)))
+    .limit(1);
+  const [unit] = await tx
+    .select({ id: serializedUnits.id })
+    .from(serializedUnits)
+    .where(eq(serializedUnits.itemId, itemId))
+    .limit(1);
+  if (nonZero || unit) {
+    throw new HttpError(409, "ITEM_HAS_STOCK", "Cannot change tracking/serialization while the item has stock or units");
+  }
+}
+
 export async function updateItem(id: string, input: UpdateCatalogItemInput): Promise<InventoryItemDto> {
   const values = defined(input);
   await guardUnique(() =>
@@ -141,6 +159,9 @@ export async function updateItem(id: string, input: UpdateCatalogItemInput): Pro
       const [cur] = await tx.select().from(catalogItems).where(eq(catalogItems.id, id)).for("update").limit(1);
       if (!cur) throw notFound();
       assertConsistent({ ...cur, ...values });
+      const flipsTracking = cur.trackStock && values.trackStock === false;
+      const flipsSerialized = values.isSerialized !== undefined && values.isSerialized !== cur.isSerialized;
+      if (flipsTracking || flipsSerialized) await assertNoStock(tx, id);
       if (Object.keys(values).length > 0) {
         await tx
           .update(catalogItems)
