@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-import { timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const id = () =>
   uuid("id")
@@ -14,3 +14,5 @@ export const updatedAt = () =>
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date());
+
+export const sen = (name: string) => integer(name).notNull().default(0);

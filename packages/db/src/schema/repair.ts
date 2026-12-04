@@ -1,213 +1,135 @@
-import {
-  index,
-  integer,
-  numeric,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  unique,
-  uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { ATTACHMENT_STAGES, REPAIR_LINE_TYPES, REPAIR_STATUSES } from "@baiki/shared";
+import { createdAt, id, sen, updatedAt } from "./_columns";
 import { users } from "./auth";
-import { catalogItems, catalogItemTypeEnum } from "./catalog";
+import { catalogItems } from "./catalog";
 import { outlets } from "./shop";
-import { brands, categories, models } from "./taxonomy";
+import { brands, models } from "./taxonomy";
 
-export const repairStatusEnum = pgEnum("repair_status", [
-  "INTAKE",
-  "DIAGNOSING",
-  "WAITING_PARTS",
-  "IN_PROGRESS",
-  "READY",
-  "COMPLETED",
-  "CANCELLED",
-]);
+export const repairStatusEnum = pgEnum("repair_status", REPAIR_STATUSES);
+export const repairLineTypeEnum = pgEnum("repair_line_type", REPAIR_LINE_TYPES);
+export const attachmentStageEnum = pgEnum("attachment_stage", ATTACHMENT_STAGES);
 
-export const attachmentStageEnum = pgEnum("attachment_stage", [
-  "INTAKE",
-  "DIAGNOSTIC",
-  "AFTER_REPAIR",
-]);
-
-export const repairIssueStatusEnum = pgEnum("repair_issue_status", ["ACTIVE", "INACTIVE"]);
 
 export const customers = pgTable("customers", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: id(),
   name: text("name").notNull(),
   phone: text("phone").notNull().unique(),
   email: text("email"),
   notes: text("notes"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
-
-export const repairIssues = pgTable(
-  "repair_issues",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    categoryId: uuid("category_id").references(() => categories.id, {
-      onDelete: "set null",
-    }),
-    name: text("name").notNull(),
-    imageKey: text("image_key"),
-    defaultEstimatedPrice: numeric("default_estimated_price", {
-      precision: 10,
-      scale: 2,
-    }),
-    sortOrder: integer("sort_order").notNull().default(0),
-    status: repairIssueStatusEnum("status").notNull().default("ACTIVE"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
-  },
-  (table) => [
-    unique("repair_issues_category_name_uidx").on(table.categoryId, table.name).nullsNotDistinct(),
-    index("repair_issues_category_id_idx").on(table.categoryId),
-    index("repair_issues_status_idx").on(table.status),
-  ],
-);
 
 export const repairTickets = pgTable(
   "repair_tickets",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: id(),
     ticketNumber: text("ticket_number").notNull().unique(),
+    clientMutationId: text("client_mutation_id").unique(),
     outletId: uuid("outlet_id")
       .notNull()
-      .references(() => outlets.id, { onDelete: "restrict" }),
+      .references(() => outlets.id),
     customerId: uuid("customer_id")
       .notNull()
-      .references(() => customers.id, { onDelete: "restrict" }),
-    categoryId: uuid("category_id").references(() => categories.id, {
-      onDelete: "set null",
-    }),
-    brandId: uuid("brand_id").references(() => brands.id, {
-      onDelete: "set null",
-    }),
-    modelId: uuid("model_id").references(() => models.id, {
-      onDelete: "set null",
-    }),
-    deviceCustomName: text("device_custom_name"),
-    deviceImeiOrSerial: text("device_imei_or_serial"),
-    devicePasscode: text("device_passcode"),
-    deviceColor: text("device_color"),
-    issueDescription: text("issue_description"),
+      .references(() => customers.id),
+    brandId: uuid("brand_id").references(() => brands.id, { onDelete: "set null" }),
+    modelId: uuid("model_id").references(() => models.id, { onDelete: "set null" }),
+    deviceLabel: text("device_label").notNull(),
+    imeiOrSerial: text("imei_or_serial"),
+    passcode: text("passcode"),
+    reportedIssue: text("reported_issue").notNull(),
     diagnosticNotes: text("diagnostic_notes"),
     status: repairStatusEnum("status").notNull().default("INTAKE"),
-    estimatedCost: numeric("estimated_cost", { precision: 10, scale: 2 }).notNull().default("0.00"),
-    finalAmount: numeric("final_amount", { precision: 10, scale: 2 }).notNull().default("0.00"),
-    depositPaid: numeric("deposit_paid", { precision: 10, scale: 2 }).notNull().default("0.00"),
+    estimatedCostSen: sen("estimated_cost_sen"),
+    finalTotalSen: sen("final_total_sen"),
+    depositPaidSen: sen("deposit_paid_sen"),
     trackingToken: text("tracking_token").notNull().unique(),
     techToken: text("tech_token").notNull().unique(),
-    assignedTechId: uuid("assigned_tech_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    createdByStaffId: uuid("created_by_staff_id")
+    assignedTechId: uuid("assigned_tech_id").references(() => users.id),
+    intakeById: uuid("intake_by_id")
       .notNull()
-      .references(() => users.id, { onDelete: "restrict" }),
+      .references(() => users.id),
+    customerSignature: text("customer_signature").notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true }).notNull(),
     tncSnapshot: text("tnc_snapshot").notNull(),
-    customerSignature: text("customer_signature"),
-    signedAt: timestamp("signed_at", { withTimezone: true }),
+    // Plain uuid (no FK) to avoid repair <-> sales import cycle; modelled in relations.ts.
     saleId: uuid("sale_id"),
-    completedAt: timestamp("completed_at", { withTimezone: true }),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
-  (table) => [
-    index("repair_tickets_outlet_status_idx").on(table.outletId, table.status),
-    index("repair_tickets_customer_id_idx").on(table.customerId),
-    index("repair_tickets_created_at_idx").on(table.createdAt),
-  ],
-);
-
-export const repairTicketIssues = pgTable(
-  "repair_ticket_issues",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    repairTicketId: uuid("repair_ticket_id")
-      .notNull()
-      .references(() => repairTickets.id, { onDelete: "cascade" }),
-    repairIssueId: uuid("repair_issue_id").references(() => repairIssues.id, {
-      onDelete: "set null",
-    }),
-    issueNameSnapshot: text("issue_name_snapshot").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("repair_ticket_issues_ticket_issue_uidx").on(
-      table.repairTicketId,
-      table.repairIssueId,
+  (t) => [
+    check(
+      "repair_tickets_sen_nonneg",
+      sql`${t.estimatedCostSen} >= 0 AND ${t.finalTotalSen} >= 0 AND ${t.depositPaidSen} >= 0`,
     ),
-    index("repair_ticket_issues_ticket_id_idx").on(table.repairTicketId),
+    index("repair_tickets_outlet_status_created_idx").on(t.outletId, t.status, t.createdAt),
+    index("repair_tickets_customer_idx").on(t.customerId),
+    index("repair_tickets_assigned_tech_idx").on(t.assignedTechId),
+    index("repair_tickets_imei_idx").on(t.imeiOrSerial),
+    index("repair_tickets_sale_idx").on(t.saleId),
   ],
 );
 
 export const repairTicketItems = pgTable(
   "repair_ticket_items",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    repairTicketId: uuid("repair_ticket_id")
+    id: id(),
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => repairTickets.id, { onDelete: "cascade" }),
-    catalogItemId: uuid("catalog_item_id").references(() => catalogItems.id, {
-      onDelete: "set null",
-    }),
-    itemType: catalogItemTypeEnum("item_type").notNull(),
+      .references(() => repairTickets.id),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => catalogItems.id),
     description: text("description").notNull(),
-    quantity: integer("quantity").notNull().default(1),
-    unitPrice: numeric("unit_price", { precision: 10, scale: 2 }).notNull(),
-    lineTotal: numeric("line_total", { precision: 10, scale: 2 }).notNull(),
-    addedByStaffId: uuid("added_by_staff_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    itemType: repairLineTypeEnum("item_type").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPriceSen: integer("unit_price_sen").notNull(),
+    lineTotalSen: integer("line_total_sen").notNull(),
+    addedById: uuid("added_by_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
   },
-  (table) => [index("repair_ticket_items_ticket_id_idx").on(table.repairTicketId)],
+  (t) => [
+    check("repair_ticket_items_qty_pos", sql`${t.quantity} > 0`),
+    check(
+      "repair_ticket_items_total_match",
+      sql`${t.lineTotalSen} = ${t.quantity} * ${t.unitPriceSen}`,
+    ),
+    index("repair_ticket_items_ticket_idx").on(t.ticketId),
+  ],
 );
 
 export const repairAttachments = pgTable(
   "repair_attachments",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    repairTicketId: uuid("repair_ticket_id")
+    id: id(),
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => repairTickets.id, { onDelete: "cascade" }),
+      .references(() => repairTickets.id),
     stage: attachmentStageEnum("stage").notNull(),
     objectKey: text("object_key").notNull(),
     caption: text("caption"),
-    uploadedByStaffId: uuid("uploaded_by_staff_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    uploadedById: uuid("uploaded_by_id").references(() => users.id),
+    createdAt: createdAt(),
   },
-  (table) => [index("repair_attachments_ticket_id_idx").on(table.repairTicketId)],
+  (t) => [index("repair_attachments_ticket_idx").on(t.ticketId)],
 );
 
 export const repairStatusLogs = pgTable(
   "repair_status_logs",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    repairTicketId: uuid("repair_ticket_id")
+    id: id(),
+    ticketId: uuid("ticket_id")
       .notNull()
-      .references(() => repairTickets.id, { onDelete: "cascade" }),
+      .references(() => repairTickets.id),
     fromStatus: repairStatusEnum("from_status"),
     toStatus: repairStatusEnum("to_status").notNull(),
     note: text("note"),
-    changedByStaffId: uuid("changed_by_staff_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    changedById: uuid("changed_by_id").references(() => users.id),
+    createdAt: createdAt(),
   },
-  (table) => [index("repair_status_logs_ticket_id_idx").on(table.repairTicketId)],
+  (t) => [index("repair_status_logs_ticket_created_idx").on(t.ticketId, t.createdAt)],
 );

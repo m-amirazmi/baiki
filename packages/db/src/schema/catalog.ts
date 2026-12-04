@@ -1,154 +1,131 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
-  numeric,
   pgEnum,
   pgTable,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import {
+  ITEM_TYPES,
+  SERIALIZED_STATUSES,
+  STOCK_MOVEMENT_TYPES,
+  type StockReferenceType,
+} from "@baiki/shared";
+import { createdAt, id, sen, updatedAt } from "./_columns";
 import { users } from "./auth";
 import { outlets } from "./shop";
 import { brands, categories, models } from "./taxonomy";
 
-export const catalogItemTypeEnum = pgEnum("catalog_item_type", ["RETAIL", "PART", "SERVICE"]);
-
-export const catalogStatusEnum = pgEnum("catalog_status", ["ACTIVE", "INACTIVE"]);
-
-export const serializedStatusEnum = pgEnum("serialized_status", [
-  "IN_STOCK",
-  "RESERVED",
-  "SOLD",
-  "DEFECTIVE",
-]);
-
-export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
-  "STOCK_IN",
-  "SALE",
-  "REPAIR_PART",
-  "TRANSFER",
-  "ADJUSTMENT",
-]);
+export const itemTypeEnum = pgEnum("item_type", ITEM_TYPES);
+export const serializedStatusEnum = pgEnum("serialized_status", SERIALIZED_STATUSES);
+export const stockMovementTypeEnum = pgEnum("stock_movement_type", STOCK_MOVEMENT_TYPES);
 
 export const catalogItems = pgTable(
   "catalog_items",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: id(),
     sku: text("sku").notNull().unique(),
     barcode: text("barcode").unique(),
     name: text("name").notNull(),
-    description: text("description"),
-    type: catalogItemTypeEnum("type").notNull().default("RETAIL"),
-    categoryId: uuid("category_id").references(() => categories.id, {
-      onDelete: "set null",
-    }),
-    brandId: uuid("brand_id").references(() => brands.id, {
-      onDelete: "set null",
-    }),
-    modelId: uuid("model_id").references(() => models.id, {
-      onDelete: "set null",
-    }),
-    costPrice: numeric("cost_price", { precision: 10, scale: 2 }).notNull().default("0.00"),
-    sellingPrice: numeric("selling_price", { precision: 10, scale: 2 }).notNull().default("0.00"),
-    trackStock: boolean("track_stock").notNull().default(true),
+    itemType: itemTypeEnum("item_type").notNull(),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    brandId: uuid("brand_id").references(() => brands.id, { onDelete: "set null" }),
+    modelId: uuid("model_id").references(() => models.id, { onDelete: "set null" }),
+    costPriceSen: sen("cost_price_sen"),
+    sellingPriceSen: sen("selling_price_sen"),
     isSerialized: boolean("is_serialized").notNull().default(false),
-    lowStockThreshold: integer("low_stock_threshold").notNull().default(5),
+    trackStock: boolean("track_stock").notNull().default(true),
+    lowStockThreshold: integer("low_stock_threshold").notNull().default(3),
     imageKey: text("image_key"),
-    status: catalogStatusEnum("status").notNull().default("ACTIVE"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
-  (table) => [
-    index("catalog_items_type_idx").on(table.type),
-    index("catalog_items_model_id_idx").on(table.modelId),
-    index("catalog_items_status_idx").on(table.status),
+  (t) => [
+    check("catalog_items_prices_nonneg", sql`${t.costPriceSen} >= 0 AND ${t.sellingPriceSen} >= 0`),
+    check(
+      "catalog_items_service_untracked",
+      sql`NOT (${t.itemType} = 'SERVICE' AND (${t.trackStock} OR ${t.isSerialized}))`,
+    ),
+    check("catalog_items_serialized_tracked", sql`NOT ${t.isSerialized} OR ${t.trackStock}`),
+    index("catalog_items_type_active_idx").on(t.itemType, t.isActive),
+    index("catalog_items_model_idx").on(t.modelId),
   ],
 );
 
 export const outletStock = pgTable(
   "outlet_stock",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: id(),
     outletId: uuid("outlet_id")
       .notNull()
-      .references(() => outlets.id, { onDelete: "cascade" }),
-    catalogItemId: uuid("catalog_item_id")
+      .references(() => outlets.id),
+    itemId: uuid("item_id")
       .notNull()
-      .references(() => catalogItems.id, { onDelete: "cascade" }),
+      .references(() => catalogItems.id),
     quantity: integer("quantity").notNull().default(0),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: updatedAt(),
   },
-  (table) => [
-    uniqueIndex("outlet_stock_outlet_item_uidx").on(table.outletId, table.catalogItemId),
-    index("outlet_stock_catalog_item_id_idx").on(table.catalogItemId),
+  (t) => [
+    uniqueIndex("outlet_stock_outlet_item_uidx").on(t.outletId, t.itemId),
+    index("outlet_stock_item_idx").on(t.itemId),
   ],
 );
 
 export const serializedUnits = pgTable(
   "serialized_units",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    catalogItemId: uuid("catalog_item_id")
+    id: id(),
+    itemId: uuid("item_id")
       .notNull()
-      .references(() => catalogItems.id, { onDelete: "restrict" }),
+      .references(() => catalogItems.id),
     outletId: uuid("outlet_id")
       .notNull()
-      .references(() => outlets.id, { onDelete: "restrict" }),
+      .references(() => outlets.id),
     imeiOrSerial: text("imei_or_serial").notNull().unique(),
     status: serializedStatusEnum("status").notNull().default("IN_STOCK"),
-    costPrice: numeric("cost_price", { precision: 10, scale: 2 }),
+    // Plain uuid (no FK) to avoid catalog <-> sales import cycle; modelled in relations.ts.
     saleItemId: uuid("sale_item_id"),
-    notes: text("notes"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: createdAt(),
   },
-  (table) => [
-    index("serialized_units_outlet_status_idx").on(table.outletId, table.status),
-    index("serialized_units_catalog_item_id_idx").on(table.catalogItemId),
+  (t) => [
+    index("serialized_units_item_outlet_status_idx").on(t.itemId, t.outletId, t.status),
+    index("serialized_units_sale_item_idx").on(t.saleItemId),
   ],
 );
 
 export const stockMovements = pgTable(
   "stock_movements",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: id(),
     outletId: uuid("outlet_id")
       .notNull()
-      .references(() => outlets.id, { onDelete: "restrict" }),
-    catalogItemId: uuid("catalog_item_id")
+      .references(() => outlets.id),
+    itemId: uuid("item_id")
       .notNull()
-      .references(() => catalogItems.id, { onDelete: "restrict" }),
-    type: stockMovementTypeEnum("type").notNull(),
+      .references(() => catalogItems.id),
+    movementType: stockMovementTypeEnum("movement_type").notNull(),
     quantityDelta: integer("quantity_delta").notNull(),
     balanceAfter: integer("balance_after").notNull(),
-    referenceType: text("reference_type"),
+    referenceType: text("reference_type").$type<StockReferenceType>(),
     referenceId: uuid("reference_id"),
-    transferPeerOutletId: uuid("transfer_peer_outlet_id").references(() => outlets.id, {
-      onDelete: "set null",
-    }),
-    staffId: uuid("staff_id")
+    reason: text("reason"),
+    performedById: uuid("performed_by_id")
       .notNull()
-      .references(() => users.id, { onDelete: "restrict" }),
-    approvedByStaffId: uuid("approved_by_staff_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
-    notes: text("notes"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+      .references(() => users.id),
+    approvedById: uuid("approved_by_id").references(() => users.id),
+    createdAt: createdAt(),
   },
-  (table) => [
-    index("stock_movements_outlet_item_idx").on(table.outletId, table.catalogItemId),
-    index("stock_movements_created_at_idx").on(table.createdAt),
+  (t) => [
+    check("stock_movements_delta_nonzero", sql`${t.quantityDelta} <> 0`),
+    index("stock_movements_outlet_item_created_idx").on(t.outletId, t.itemId, t.createdAt),
+    index("stock_movements_reference_idx").on(t.referenceType, t.referenceId),
+    index("stock_movements_created_idx").on(t.createdAt),
   ],
 );
+

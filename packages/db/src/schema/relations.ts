@@ -4,9 +4,7 @@ import { catalogItems, outletStock, serializedUnits, stockMovements } from "./ca
 import {
   customers,
   repairAttachments,
-  repairIssues,
   repairStatusLogs,
-  repairTicketIssues,
   repairTicketItems,
   repairTickets,
 } from "./repair";
@@ -15,34 +13,34 @@ import { outlets } from "./shop";
 import { brands, categories, categoryScopes, models } from "./taxonomy";
 
 export const outletsRelations = relations(outlets, ({ many }) => ({
-  staff: many(users),
-  stock: many(outletStock),
-  serializedUnits: many(serializedUnits),
-  stockMovements: many(stockMovements, {
-    relationName: "outletStockMovements",
-  }),
-  transferPeerMovements: many(stockMovements, {
-    relationName: "transferPeerStockMovements",
-  }),
-  repairTickets: many(repairTickets),
-  sales: many(sales),
+  staff: many(users, { relationName: "userOutlet" }),
+  stock: many(outletStock, { relationName: "stockOutlet" }),
+  serializedUnits: many(serializedUnits, { relationName: "unitOutlet" }),
+  movements: many(stockMovements, { relationName: "movementOutlet" }),
+  tickets: many(repairTickets, { relationName: "ticketOutlet" }),
+  sales: many(sales, { relationName: "saleOutlet" }),
 }));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   outlet: one(outlets, {
     fields: [users.outletId],
     references: [outlets.id],
+    relationName: "userOutlet",
   }),
-  sessions: many(sessions),
-  accounts: many(accounts),
-  assignedRepairs: many(repairTickets, { relationName: "assignedTech" }),
-  createdRepairs: many(repairTickets, { relationName: "createdByStaff" }),
+  sessions: many(sessions, { relationName: "sessionUser" }),
+  accounts: many(accounts, { relationName: "accountUser" }),
+  performedMovements: many(stockMovements, { relationName: "stockMovementPerformer" }),
+  approvedMovements: many(stockMovements, { relationName: "stockMovementApprover" }),
+  assignedTickets: many(repairTickets, { relationName: "ticketAssignedTech" }),
+  intakeTickets: many(repairTickets, { relationName: "ticketIntakeBy" }),
+  cashierSales: many(sales, { relationName: "saleCashier" }),
 }));
 
 export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, {
     fields: [sessions.userId],
     references: [users.id],
+    relationName: "sessionUser",
   }),
 }));
 
@@ -50,21 +48,21 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
   user: one(users, {
     fields: [accounts.userId],
     references: [users.id],
+    relationName: "accountUser",
   }),
 }));
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
-  scopes: many(categoryScopes),
-  brands: many(brands),
-  repairIssues: many(repairIssues),
-  catalogItems: many(catalogItems),
-  repairTickets: many(repairTickets),
+  scopes: many(categoryScopes, { relationName: "scopeCategory" }),
+  brands: many(brands, { relationName: "brandCategory" }),
+  items: many(catalogItems, { relationName: "itemCategory" }),
 }));
 
 export const categoryScopesRelations = relations(categoryScopes, ({ one }) => ({
   category: one(categories, {
     fields: [categoryScopes.categoryId],
     references: [categories.id],
+    relationName: "scopeCategory",
   }),
 }));
 
@@ -72,185 +70,174 @@ export const brandsRelations = relations(brands, ({ one, many }) => ({
   category: one(categories, {
     fields: [brands.categoryId],
     references: [categories.id],
+    relationName: "brandCategory",
   }),
-  models: many(models),
-  catalogItems: many(catalogItems),
-  repairTickets: many(repairTickets),
+  models: many(models, { relationName: "modelBrand" }),
+  items: many(catalogItems, { relationName: "itemBrand" }),
+  tickets: many(repairTickets, { relationName: "ticketBrand" }),
 }));
 
 export const modelsRelations = relations(models, ({ one, many }) => ({
   brand: one(brands, {
     fields: [models.brandId],
     references: [brands.id],
+    relationName: "modelBrand",
   }),
-  catalogItems: many(catalogItems),
-  repairTickets: many(repairTickets),
+  items: many(catalogItems, { relationName: "itemModel" }),
+  tickets: many(repairTickets, { relationName: "ticketModel" }),
 }));
 
 export const catalogItemsRelations = relations(catalogItems, ({ one, many }) => ({
   category: one(categories, {
     fields: [catalogItems.categoryId],
     references: [categories.id],
+    relationName: "itemCategory",
   }),
   brand: one(brands, {
     fields: [catalogItems.brandId],
     references: [brands.id],
+    relationName: "itemBrand",
   }),
   model: one(models, {
     fields: [catalogItems.modelId],
     references: [models.id],
+    relationName: "itemModel",
   }),
-  outletStocks: many(outletStock),
-  serializedUnits: many(serializedUnits),
-  stockMovements: many(stockMovements),
-  repairTicketItems: many(repairTicketItems),
-  saleItems: many(saleItems),
+  stock: many(outletStock, { relationName: "stockItem" }),
+  serializedUnits: many(serializedUnits, { relationName: "unitItem" }),
+  movements: many(stockMovements, { relationName: "movementItem" }),
+  ticketItems: many(repairTicketItems, { relationName: "ticketItemCatalog" }),
+  saleItems: many(saleItems, { relationName: "saleItemCatalog" }),
 }));
 
 export const outletStockRelations = relations(outletStock, ({ one }) => ({
   outlet: one(outlets, {
     fields: [outletStock.outletId],
     references: [outlets.id],
+    relationName: "stockOutlet",
   }),
-  catalogItem: one(catalogItems, {
-    fields: [outletStock.catalogItemId],
+  item: one(catalogItems, {
+    fields: [outletStock.itemId],
     references: [catalogItems.id],
+    relationName: "stockItem",
   }),
 }));
 
-export const serializedUnitsRelations = relations(serializedUnits, ({ one }) => ({
-  catalogItem: one(catalogItems, {
-    fields: [serializedUnits.catalogItemId],
+export const serializedUnitsRelations = relations(serializedUnits, ({ one, many }) => ({
+  item: one(catalogItems, {
+    fields: [serializedUnits.itemId],
     references: [catalogItems.id],
+    relationName: "unitItem",
   }),
   outlet: one(outlets, {
     fields: [serializedUnits.outletId],
     references: [outlets.id],
+    relationName: "unitOutlet",
   }),
+  lastSaleItem: one(saleItems, {
+    fields: [serializedUnits.saleItemId],
+    references: [saleItems.id],
+    relationName: "serializedUnitLastSaleItem",
+  }),
+  saleItems: many(saleItems, { relationName: "saleItemSerializedUnit" }),
 }));
 
 export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
   outlet: one(outlets, {
     fields: [stockMovements.outletId],
     references: [outlets.id],
-    relationName: "outletStockMovements",
+    relationName: "movementOutlet",
   }),
-  transferPeerOutlet: one(outlets, {
-    fields: [stockMovements.transferPeerOutletId],
-    references: [outlets.id],
-    relationName: "transferPeerStockMovements",
-  }),
-  catalogItem: one(catalogItems, {
-    fields: [stockMovements.catalogItemId],
+  item: one(catalogItems, {
+    fields: [stockMovements.itemId],
     references: [catalogItems.id],
+    relationName: "movementItem",
   }),
-  staff: one(users, {
-    fields: [stockMovements.staffId],
+  performedBy: one(users, {
+    fields: [stockMovements.performedById],
     references: [users.id],
-    relationName: "movementStaff",
+    relationName: "stockMovementPerformer",
   }),
-  approvedByStaff: one(users, {
-    fields: [stockMovements.approvedByStaffId],
+  approvedBy: one(users, {
+    fields: [stockMovements.approvedById],
     references: [users.id],
-    relationName: "movementApprover",
+    relationName: "stockMovementApprover",
   }),
 }));
 
 export const customersRelations = relations(customers, ({ many }) => ({
-  repairTickets: many(repairTickets),
-  sales: many(sales),
-}));
-
-export const repairIssuesRelations = relations(repairIssues, ({ one, many }) => ({
-  category: one(categories, {
-    fields: [repairIssues.categoryId],
-    references: [categories.id],
-  }),
-  ticketIssues: many(repairTicketIssues),
+  tickets: many(repairTickets, { relationName: "ticketCustomer" }),
+  sales: many(sales, { relationName: "saleCustomer" }),
 }));
 
 export const repairTicketsRelations = relations(repairTickets, ({ one, many }) => ({
   outlet: one(outlets, {
     fields: [repairTickets.outletId],
     references: [outlets.id],
+    relationName: "ticketOutlet",
   }),
   customer: one(customers, {
     fields: [repairTickets.customerId],
     references: [customers.id],
-  }),
-  category: one(categories, {
-    fields: [repairTickets.categoryId],
-    references: [categories.id],
+    relationName: "ticketCustomer",
   }),
   brand: one(brands, {
     fields: [repairTickets.brandId],
     references: [brands.id],
+    relationName: "ticketBrand",
   }),
   model: one(models, {
     fields: [repairTickets.modelId],
     references: [models.id],
+    relationName: "ticketModel",
   }),
   assignedTech: one(users, {
     fields: [repairTickets.assignedTechId],
     references: [users.id],
-    relationName: "assignedTech",
+    relationName: "ticketAssignedTech",
   }),
-  createdByStaff: one(users, {
-    fields: [repairTickets.createdByStaffId],
+  intakeBy: one(users, {
+    fields: [repairTickets.intakeById],
     references: [users.id],
-    relationName: "createdByStaff",
+    relationName: "ticketIntakeBy",
   }),
-  issues: many(repairTicketIssues),
-  items: many(repairTicketItems),
-  attachments: many(repairAttachments),
-  statusLogs: many(repairStatusLogs),
-}));
-
-export const repairTicketIssuesRelations = relations(repairTicketIssues, ({ one }) => ({
-  repairTicket: one(repairTickets, {
-    fields: [repairTicketIssues.repairTicketId],
-    references: [repairTickets.id],
+  sale: one(sales, {
+    fields: [repairTickets.saleId],
+    references: [sales.id],
+    relationName: "ticketSale",
   }),
-  repairIssue: one(repairIssues, {
-    fields: [repairTicketIssues.repairIssueId],
-    references: [repairIssues.id],
-  }),
+  items: many(repairTicketItems, { relationName: "ticketItemTicket" }),
+  attachments: many(repairAttachments, { relationName: "attachmentTicket" }),
+  statusLogs: many(repairStatusLogs, { relationName: "statusLogTicket" }),
+  saleItems: many(saleItems, { relationName: "saleItemRepairTicket" }),
 }));
 
 export const repairTicketItemsRelations = relations(repairTicketItems, ({ one }) => ({
-  repairTicket: one(repairTickets, {
-    fields: [repairTicketItems.repairTicketId],
+  ticket: one(repairTickets, {
+    fields: [repairTicketItems.ticketId],
     references: [repairTickets.id],
+    relationName: "ticketItemTicket",
   }),
-  catalogItem: one(catalogItems, {
-    fields: [repairTicketItems.catalogItemId],
+  item: one(catalogItems, {
+    fields: [repairTicketItems.itemId],
     references: [catalogItems.id],
-  }),
-  addedByStaff: one(users, {
-    fields: [repairTicketItems.addedByStaffId],
-    references: [users.id],
+    relationName: "ticketItemCatalog",
   }),
 }));
 
 export const repairAttachmentsRelations = relations(repairAttachments, ({ one }) => ({
-  repairTicket: one(repairTickets, {
-    fields: [repairAttachments.repairTicketId],
+  ticket: one(repairTickets, {
+    fields: [repairAttachments.ticketId],
     references: [repairTickets.id],
-  }),
-  uploadedByStaff: one(users, {
-    fields: [repairAttachments.uploadedByStaffId],
-    references: [users.id],
+    relationName: "attachmentTicket",
   }),
 }));
 
 export const repairStatusLogsRelations = relations(repairStatusLogs, ({ one }) => ({
-  repairTicket: one(repairTickets, {
-    fields: [repairStatusLogs.repairTicketId],
+  ticket: one(repairTickets, {
+    fields: [repairStatusLogs.ticketId],
     references: [repairTickets.id],
-  }),
-  changedByStaff: one(users, {
-    fields: [repairStatusLogs.changedByStaffId],
-    references: [users.id],
+    relationName: "statusLogTicket",
   }),
 }));
 
@@ -258,44 +245,52 @@ export const salesRelations = relations(sales, ({ one, many }) => ({
   outlet: one(outlets, {
     fields: [sales.outletId],
     references: [outlets.id],
+    relationName: "saleOutlet",
   }),
   customer: one(customers, {
     fields: [sales.customerId],
     references: [customers.id],
+    relationName: "saleCustomer",
   }),
-  staff: one(users, {
-    fields: [sales.staffId],
+  cashier: one(users, {
+    fields: [sales.cashierId],
     references: [users.id],
-    relationName: "saleStaff",
+    relationName: "saleCashier",
   }),
-  discountApprovedByStaff: one(users, {
-    fields: [sales.discountApprovedByStaffId],
+  discountApprover: one(users, {
+    fields: [sales.discountApprovedById],
     references: [users.id],
     relationName: "saleDiscountApprover",
   }),
-  voidedByStaff: one(users, {
-    fields: [sales.voidedByStaffId],
+  voidApprover: one(users, {
+    fields: [sales.voidApprovedById],
     references: [users.id],
-    relationName: "saleVoider",
+    relationName: "saleVoidApprover",
   }),
-  items: many(saleItems),
+  items: many(saleItems, { relationName: "saleItemSale" }),
+  settledTickets: many(repairTickets, { relationName: "ticketSale" }),
 }));
 
-export const saleItemsRelations = relations(saleItems, ({ one }) => ({
+export const saleItemsRelations = relations(saleItems, ({ one, many }) => ({
   sale: one(sales, {
     fields: [saleItems.saleId],
     references: [sales.id],
+    relationName: "saleItemSale",
   }),
-  catalogItem: one(catalogItems, {
-    fields: [saleItems.catalogItemId],
+  item: one(catalogItems, {
+    fields: [saleItems.itemId],
     references: [catalogItems.id],
-  }),
-  serializedUnit: one(serializedUnits, {
-    fields: [saleItems.serializedUnitId],
-    references: [serializedUnits.id],
+    relationName: "saleItemCatalog",
   }),
   repairTicket: one(repairTickets, {
     fields: [saleItems.repairTicketId],
     references: [repairTickets.id],
+    relationName: "saleItemRepairTicket",
   }),
+  serializedUnit: one(serializedUnits, {
+    fields: [saleItems.serializedUnitId],
+    references: [serializedUnits.id],
+    relationName: "saleItemSerializedUnit",
+  }),
+  lastSoldUnits: many(serializedUnits, { relationName: "serializedUnitLastSaleItem" }),
 }));
