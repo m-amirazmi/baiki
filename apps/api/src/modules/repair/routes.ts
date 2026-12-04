@@ -1,8 +1,10 @@
 import { Elysia } from "elysia";
+import { z } from "zod/v4";
 import {
   addAttachmentSchema,
   addRepairItemSchema,
   apiErrorSchema,
+  counterTechnicianSchema,
   createRepairSchema,
   customerLookupQuerySchema,
   customerLookupResultSchema,
@@ -17,7 +19,7 @@ import {
 import { counterCookieConfig } from "../../lib/cookies";
 import { guards } from "../../middleware/guards";
 import { addAttachment, addItem, removeItem, updateStatus, type WorkbenchActor } from "./workbench.service";
-import { createRepair, getRepairDetail, listRepairs, lookupCustomer, type RepairActor } from "./service";
+import { createRepair, getRepairDetail, listOutletTechnicians, listRepairs, lookupCustomer, type RepairActor } from "./service";
 
 const tags = ["Repair"];
 const err = apiErrorSchema;
@@ -44,6 +46,11 @@ export const repairRoutes = new Elysia({ name: "repair-routes", cookie: counterC
     query: customerLookupQuerySchema,
     response: { 200: customerLookupResultSchema, 400: err, 401: err, 403: err },
     detail: { tags, summary: "Look up a repeat customer by phone (autofill)" },
+  })
+  .get("/counter/technicians", async ({ outletId }) => listOutletTechnicians(outletId), {
+    counterAuth: true,
+    response: { 200: z.array(counterTechnicianSchema), 401: err, 403: err },
+    detail: { tags, summary: "Active technicians of the terminal outlet (intake picker, WhatsApp handoff)" },
   })
   .post(
     "/repairs",

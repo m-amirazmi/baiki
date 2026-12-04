@@ -7,9 +7,11 @@ import {
   repairStatusLogs,
   repairTickets,
   shopSettings,
+  users,
 } from "@baiki/db/schema";
 import {
   normalizeMyPhone,
+  type CounterTechnicianDto,
   type CreateRepairInput,
   type CustomerDto,
   type RepairDetail,
@@ -77,7 +79,25 @@ async function findByMutationId(clientMutationId: string, actor: RepairActor): P
   return getRepairDetail(existing.id, actor);
 }
 
+async function assertAssignableTech(tx: DbTx, techId: string, outletId: string): Promise<void> {
+  const [tech] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, techId), eq(users.outletId, outletId), eq(users.status, "ACTIVE"), eq(users.role, "TECHNICIAN")))
+    .limit(1);
+  if (!tech) throw new HttpError(400, "INVALID_TECHNICIAN", "Technician must be an active technician of this outlet");
+}
+
+export async function listOutletTechnicians(outletId: string): Promise<CounterTechnicianDto[]> {
+  return db
+    .select({ id: users.id, name: users.name, role: users.role, phone: users.phone })
+    .from(users)
+    .where(and(eq(users.outletId, outletId), eq(users.status, "ACTIVE"), eq(users.role, "TECHNICIAN")))
+    .orderBy(users.name);
+}
+
 async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInput): Promise<string> {
+  if (input.assignedTechId) await assertAssignableTech(tx, input.assignedTechId, actor.outletId);
   const [settings] = await tx.select({ tnc: shopSettings.tncContent }).from(shopSettings).limit(1);
   const [customer] = await tx
     .insert(customers)
@@ -94,6 +114,7 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
       customerId: customer.id,
       brandId: input.brandId ?? null,
       modelId: input.modelId ?? null,
+      assignedTechId: input.assignedTechId ?? null,
       deviceLabel: input.deviceLabel,
       imeiOrSerial: input.imeiOrSerial ?? null,
       passcode: input.passcode ?? null,
