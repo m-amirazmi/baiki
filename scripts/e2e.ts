@@ -21,6 +21,8 @@ import { reportVisual, runVisualCheck } from "./visual-check";
 const OUT = process.env.E2E_OUT ?? DEFAULT_OUT;
 const RUN = Date.now().toString().slice(-8);
 const TECH_PHONE = "60123456789";
+const TRACKER = process.env.TRACKER_URL ?? "http://localhost:14300";
+const TOKEN_URL = /\/r\/([A-Za-z0-9_-]{32})$/;
 const failures: string[] = [];
 const issues: ControlIssue[] = [];
 const surfaceProblems: string[] = [];
@@ -147,6 +149,7 @@ async function main() {
   const phone = `01${RUN}`;
   const customer = `E2E Customer ${RUN}`;
   let ticketNumber = "";
+  let offlineToken = "";
 
   try {
     console.log(`E2E against ${BASE} (api ${API})`);
@@ -175,6 +178,13 @@ async function main() {
       await page.pdf({ path: join(OUT, "receipt-80mm.pdf"), width: "80mm", printBackground: true });
       const size = (await stat(join(OUT, "receipt-80mm.pdf"))).size;
       if (size < 1000) throw new Error(`receipt pdf too small (${size} bytes)`);
+    });
+    await step("online receipt QR points at the stored trackingToken", page, async () => {
+      const list = await apiGet<{ items: { ticketNumber: string; trackingToken: string }[] }>(page, `/api/repairs?search=${ticketNumber}`);
+      const stored = list.items.find((i) => i.ticketNumber === ticketNumber)?.trackingToken;
+      if (!stored) throw new Error("ticket not found via API");
+      const url = await page.getByTestId("tracking-qr").getAttribute("data-tracking-url");
+      expect(url?.endsWith(`/r/${stored}`)).toBe(true);
     });
     await step("repair history + detail drawer", page, async () => {
       await navLink(page, "nav.repairs").click();
@@ -223,11 +233,38 @@ async function main() {
       await expect(outboxState(page, "QUEUED")).toBeVisible();
       await expect(page.getByTestId("pending-sync")).toBeVisible();
       await page.screenshot({ path: join(OUT, "offline-queued.png") });
+      const url = (await page.getByTestId("tracking-qr").getAttribute("data-tracking-url")) ?? "";
+      expect(url).toMatch(TOKEN_URL);
+      expect(url).not.toContain("pending");
+      offlineToken = TOKEN_URL.exec(url)?.[1] ?? "";
+      // The customer scans the offline-printed QR before the outbox syncs: the tracker says "syncing".
+      const trackerContext = await browser.newContext();
+      try {
+        const tracker = await trackerContext.newPage();
+        await tracker.goto(`${TRACKER}/r/${offlineToken}`);
+        await expect(tracker.getByTestId("tracking-syncing")).toBeVisible({ timeout: 15_000 });
+      } finally {
+        await trackerContext.close();
+      }
     });
     await step("reconnect replays outbox -> SYNCED", page, async () => {
       await context.setOffline(false);
       await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("pending-sync")).toHaveCount(0);
+      expect(await page.getByTestId("tracking-qr").getAttribute("data-tracking-url")).toMatch(new RegExp(`/r/${offlineToken}$`));
+      await expect(page.getByTestId("reprint-required")).toHaveCount(0);
+      const res = await fetch(`${API}/api/public/repairs/${offlineToken}`);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { ticketNumber: string };
+      expect(body.ticketNumber).toMatch(/^R-\d{4}-\d{4}$/);
+      const trackerContext = await browser.newContext();
+      try {
+        const tracker = await trackerContext.newPage();
+        await tracker.goto(`${TRACKER}/r/${offlineToken}`);
+        await expect(tracker.getByTestId("tracking-found")).toContainText(body.ticketNumber, { timeout: 15_000 });
+      } finally {
+        await trackerContext.close();
+      }
     });
     await step("locale toggle switches UI and persists across reload", page, async () => {
       const other = LOCALE === "EN" ? "MS" : "EN";
