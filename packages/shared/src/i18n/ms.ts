@@ -11,6 +11,7 @@ import {
 } from "./ms/common";
 import { msIntake } from "./ms/intake";
 import { msReceipt } from "./ms/receipt";
+import { msTrack } from "./ms/track";
 import { msPos, msRepairs } from "./ms/repairs";
 
 /** Complete by construction: a key missing from any namespace file fails typecheck here. */
@@ -27,4 +28,5 @@ export const ms: Record<keyof typeof en, string> = {
   ...msIntake,
   ...msRepairs,
   ...msPos,
+  ...msTrack,
 };

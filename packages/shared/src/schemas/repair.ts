@@ -11,6 +11,7 @@ import {
   senSchema,
   uuidSchema,
 } from "./common";
+import { clientTrackingTokenSchema, REPAIR_TOKEN_REGEX } from "../tokens";
 
 export const repairStatusSchema = z.enum(REPAIR_STATUSES);
 export const attachmentStageSchema = z.enum(ATTACHMENT_STAGES);
@@ -20,6 +21,8 @@ const SIGNATURE_MAX_CHARS = 270_000;
 
 export const createRepairSchema = z.object({
   clientMutationId: clientMutationIdSchema.optional(),
+  /** Client-generated tracking token so an offline receipt QR is already final. */
+  trackingToken: clientTrackingTokenSchema.optional(),
   customer: z.object({
     name: z.string().trim().min(1),
     phone: myPhoneSchema,
@@ -53,7 +56,7 @@ export const repairListQuerySchema = paginationQuerySchema.extend({
 });
 export type RepairListQuery = z.infer<typeof repairListQuerySchema>;
 
-export const REPAIR_TOKEN_REGEX = /^[A-Za-z0-9_-]{32}$/;
+export { REPAIR_TOKEN_REGEX };
 export const trackingTokenParamsSchema = z.object({ trackingToken: z.string().regex(REPAIR_TOKEN_REGEX) });
 export const repairLineParamsSchema = z.object({ id: uuidSchema, lineId: uuidSchema });
 
