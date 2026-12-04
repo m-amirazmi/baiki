@@ -1,7 +1,7 @@
 # CLAUDE.md — Baiki POS End-to-End Build Blueprint
 
 > **Purpose:** Master execution specification for **Claude Code** (and `.claude/agents/*`) to build **Baiki POS** for **AfixGadget** from scratch (`Phase 0`) to production cutover (`Phase 5`).
-> **Execution Rule:** Execute strictly phase-by-phase (`0A → 0B → 0C → 1A → ... → 5D`). Build the backend API, shared schemas, and Eden Treaty types **first** (`Phases 0–4`). When starting the frontend (`Phase 5`), build **clean, unstyled atomic primitives in `packages/ui` first** (`Phase 5A-Pre`) before assembling pages—**do not** copy-paste monolithic 50KB JSX files from the legacy Next.js repo. Never advance to the next sub-phase until all **Done Criteria** and verification gates (`bun run typecheck`, `bun run lint`, `bun test`) pass with zero errors.
+> **Execution Rule:** Execute strictly phase-by-phase (`0A → 0B → 0C → 1A → ... → 5D`). Build the backend API, shared schemas, and Eden Treaty types **first** (`Phases 0–4`). When starting the frontend (`Phase 5`), build **the shadcn/ui design system and small atomic primitives in `packages/ui` first** (`Phase 5A-Pre`, spec in `docs/design-system.md`) before assembling pages—**do not** copy-paste monolithic 50KB JSX files from the legacy Next.js repo. Never advance to the next sub-phase until all **Done Criteria** and verification gates (`bun run typecheck`, `bun run lint`, `bun test`) pass with zero errors.
 
 ## Automated Phase Execution Protocol
 
@@ -53,7 +53,9 @@ The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) conta
      - Freeze `unit_price_sen` onto `sale_items` and `repair_ticket_items`, and freeze `shop_settings.tnc_content` onto `repair_tickets.tnc_snapshot` alongside `customer_signature` and `signed_at` at intake.
   5. **Dual-Layer Branch & Staff Auth (Argon2id PIN):** Terminals bind to a branch via Better Auth (`OWNER`, `OUTLET_MANAGER`, `TECHNICIAN`, `FRONTDESK`), while floor operators switch shifts in `<2s` via a 4-digit **Argon2id** PIN (`Bun.password.hash(pin)`). Every mutation records both `outletId` and `staffId`.
   6. **End-to-End Type Safety (`zod/v4` + Eden Treaty):** Validate all inputs/outputs with `zod/v4` in `packages/shared`. `apps/api` exports `export type App = typeof app` with zero `any` leaks, consumed via `packages/api-client` (`@elysiajs/eden`).
-  7. **Strict UI Styling Exclusion (Headless/Unstyled First):** Build unstyled semantic HTML and functional state/hooks in `packages/ui` and `apps/*`. Do **not** add custom color palettes, Tailwind theme tokens, decorative CSS, or layout styling—visual styles will be supplied separately per screen.
+  7. **Single Design System (shadcn/ui + AfixGadget Theme):** All UI uses shadcn/ui on Tailwind CSS v4 with the AfixGadget "industrial workshop" theme defined once in `packages/ui/src/styles/globals.css`. **`docs/design-system.md` is the binding spec.** Square corners, `#FFD100` accent, Outfit + Fira Code (self-hosted), dark-first counter. Use only semantic tokens (`bg-primary`, `bg-field`, `text-muted-foreground`, …). Never use raw hex values or Tailwind palette colours in `apps/*`, and never hand-roll `<button>`/`<input>`/`<select>`; import from `@baiki/ui`.
+     - **One control height:** every Input, Select trigger, Combobox, Button, Toggle and search box is `h-(--control-h)` (48px). The only exceptions are one `xl` (56px) primary CTA per screen and PinPad keys (≥ 64px). No `sm`/`xs` sizes.
+     - **One field surface:** every input, textarea, select trigger and combobox uses the shared `fieldVariants` (`bg-field`, `border-input`, `px-4`, `text-base`, yellow focus ring). There are no per-component background overrides, and autofill must not repaint fields.
   8. **Modular Frontend Architecture & Strict TS:**
      - Keep every React component **small and focused** (`< 200 lines` per file).
      - All `tsconfig.json` files enforce `"strict": true` and `"strictNullChecks": true`.
@@ -61,6 +63,9 @@ The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) conta
      - Zero Next.js imports (`next/link`, `next/navigation`, `next/image`, `"use client"`).
   9. **No WhatsApp Business API / Job Queues in V1:** Customers scan an 80mm receipt QR (`/r/$trackingToken`) with zero login. Counter handoff uses a manual `wa.me` deep link + QR code modal pointing to `/t/$techToken`.
   10. **UPPER_SNAKE_CASE Enums (No Exceptions):** Every enum value — roles, statuses, types, scopes, stages, payment methods, currencies, reference types — is an `UPPER_SNAKE_CASE` string literal, in `packages/shared/src/enums.ts`, Postgres `pgEnum`s, seeds, tests, raw SQL, and API payloads. Example: `export const USER_ROLES = ["OWNER", "OUTLET_MANAGER", "FRONTDESK", "TECHNICIAN"] as const;`. Never hard-code a lowercase enum value; import from `@baiki/shared`. Changing enum values requires a Drizzle migration (`ALTER TYPE ... RENAME VALUE`).
+  11. **Touch-Friendly & Offline-First Counter:** Counters run on PCs, iPads/tablets and phones.
+      - **Touch:** hit targets ≥ 48×48px with ≥ 8px gaps. Inputs are ≥ 16px with the correct `inputMode`. Use `touch-action: manipulation` and never hover-only affordances. Prefer large `SelectableTile` pickers over small radios. Dialogs are full-screen sheets on phones (< 768px), and layouts are responsive (full sidebar ≥ 1280px, icon rail on tablets, drawer on phones). Keyboard parity (`[0-9]`, `[BACKSPACE]`, `[ESC]`, barcode wedge) stays for PC counters.
+      - **Offline:** `apps/counter` is a PWA (`vite-plugin-pwa`, precached shell + fonts). Dexie mirrors catalog/taxonomy/outlets/shop settings/staff for cache-first reads. Intake and checkout go through a Dexie outbox keyed by `clientMutationId`, with visible `QUEUED/SYNCING/SYNCED/FAILED` states and a header `ConnectionIndicator`. Server-only actions (PIN unlock, manager PIN, voids, cross-branch stock, bind, staff CRUD) show an explicit offline-disabled state. Receipts print from local data.
 
 ---
 
@@ -77,7 +82,8 @@ baiki/
 │   ├── db/                      # Drizzle ORM schema (21 tables), migrations & idempotent seed (@baiki/db)
 │   ├── shared/                  # Shared zod/v4 schemas, enums, sen formatters & EN/BM keys (@baiki/shared)
 │   ├── api-client/              # Typed Eden Treaty client wrapper (@baiki/api-client)
-│   └── ui/                      # Unstyled/headless logic primitives (@baiki/ui)
+│   └── ui/                      # shadcn/ui components, AfixGadget theme (styles.css) & Baiki primitives (@baiki/ui)
+├── docs/                        # PROGRESS.md, design-system.md (binding UI spec)
 ├── .claude/
 │   └── agents/                  # architect.md, builder.md, schema-test-runner.md
 ├── docker-compose.yml           # PostgreSQL 16 (:5432), Adminer (:8081), RustFS (:9000/:9001)
@@ -264,34 +270,51 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
   - `builder` writes `bun:test` tests for POS checkout, `409` duplicate IMEI/stock conflicts, `clientMutationId` idempotency, and voids; `schema-test-runner` runs `bun test`.
   - **Done Criteria:** Checking out a `READY` repair ticket + 1 retail item marks the repair `COMPLETED`, deducts stock, and appears in `GET /api/sales`.
 
-### Phase 5 — Unstyled Atomic UI Components (`packages/ui`) & Frontend Apps (`counter`, `admin`, `tracker`)
+### Phase 5 — Design System & Atomic UI (`packages/ui`) & Frontend Apps (`counter`, `admin`, `tracker`)
 
-> **Frontend Build Principle:** Build **small, single-purpose, unstyled/headless UI primitives first** (`Phase 5A-Pre` in `packages/ui`), verify each component's props/states cleanly, and then compose them into thin pages (`< 200 lines` per file). **Do not** add Tailwind color palettes, theme tokens, or decorative CSS—visual styling will be supplied per screen later.
+> **Frontend Build Principle:** Build the **shadcn/ui + AfixGadget design system and small, single-purpose primitives first** (`Phase 5A-Pre` in `packages/ui`). Verify each component's props, states, 48px sizing and dark/light rendering. Then compose them into thin pages (`< 200 lines` per file). Every screen follows `docs/design-system.md` (consistent control heights, one field surface, touch-friendly, offline-first). Use only semantic tokens, with no ad-hoc colours, heights or one-off CSS.
 
-- **Phase 5A-Pre — Unstyled Atomic Logic Primitives (`packages/ui/src/`):**
-  - Build small, semantic HTML + functional hook components (`< 150 lines` each) with strict TypeScript props:
-    - `PinPad.tsx`: 4-digit keypad + masked dot state + error/lockout countdown state.
+- **Phase 5A-Pre — Design System Foundation + Atomic Primitives (`packages/ui/src/`):**
+  - **Foundation:**
+    - Add deps: `tailwindcss` v4, `@tailwindcss/vite`, `tw-animate-css`, `shadcn`, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`, Radix primitives (via the shadcn CLI), `@fontsource-variable/outfit` and `@fontsource-variable/fira-code`.
+    - Add `packages/ui/components.json` (shadcn monorepo setup, `style: new-york`, `cssVariables: true`).
+    - Add `packages/ui/src/styles/globals.css`, copied verbatim from `docs/design-system.md` §6 and exported as `@baiki/ui/styles.css`.
+    - Add `lib/utils.ts` (`cn`) and `lib/field.ts` (`fieldVariants`).
+    - Wire every Vite app with `@tailwindcss/vite` and a `src/styles.css` that imports `@baiki/ui/styles.css`.
+    - Add `ThemeProvider` (`.dark` on `<html>`; counter defaults to dark).
+  - **shadcn base components** (generated, then patched to `h-(--control-h)` + `fieldVariants`, and stripped of `sm`/`xs` sizes): button, input, textarea, label, select, checkbox, card, badge, separator, dialog, sheet, drawer, dropdown-menu, tabs, toggle, toggle-group, tooltip, table, skeleton, scroll-area, sonner, command.
+  - **Layout/selection primitives:** `AppShell` (4px yellow top bar, header, `SidebarNav` with icon-rail/drawer modes), `PageHeader` (`afix-accent-bar`), `SummaryPanel`, `StickyFooterNav`, `EmptyState`, `SelectableTile`, `StepperTabs`, `SegmentedToggle` (EN/MS, DARK/LIGHT), `StatusChip`, `ConnectionIndicator` + `useOnlineStatus`.
+  - **Domain primitives** (`< 150 lines` each, strict TypeScript props):
+    - `PinPad.tsx`: 4-digit keypad (≥ 64px keys, `1-9 / ESC 0 ⌫` grid), four masked boxes, error/lockout countdown state, and physical keyboard parity (`[0-9]`, `[BACKSPACE]`, `[ESC]`).
     - `FormField.tsx` / `CurrencyInput.tsx` / `PhoneInput.tsx`: Semantic label + error wrapper, integer `sen` (`RM`) input/formatter, and Malaysian phone normalizer (`601...`).
     - `BarcodeScannerInput.tsx` & `useBarcodeScanner.ts`: Rapid HID wedge keystroke detector ending with `Enter`.
     - `StatusBadge.tsx`: Semantic status indicator for repair stages and sale statuses.
     - `SignaturePad.tsx`: HTML5 `<canvas>` signature pad with `Clear` button and base64 PNG export (extracted cleanly from legacy `signature-pad.tsx`).
     - `PhotoUploader.tsx`: Presigned RustFS direct image uploader with camera capture (`accept="image/*" capture="environment"`), preview thumbnail, and stage tag (`INTAKE | DIAGNOSTIC | AFTER_REPAIR`).
-    - `ThermalReceipt80mm.tsx`: Semantic `@media print` 80mm receipt template supporting Repair Intake Tickets (with QR code for `/r/$trackingToken` + frozen T&C) and POS Sales Receipts.
-    - `ManagerPinModal.tsx`: Accessible `<dialog>` wrapping `PinPad.tsx` to capture an approving manager PIN.
-  - **Done Criteria:** All primitives in `packages/ui` pass `bun run typecheck` and `bun run lint` with zero decorative styling or Next.js imports.
+    - `ThermalReceipt80mm.tsx`: `data-print="receipt-80mm"` 80mm receipt template (renders from local data so it prints offline) supporting Repair Intake Tickets (with QR code for `/r/$trackingToken` + frozen T&C) and POS Sales Receipts.
+    - `ManagerPinModal.tsx`: shadcn `Dialog` (full-screen `Sheet` on phones) wrapping `PinPad.tsx` to capture an approving manager PIN. It shows an offline-disabled state when there is no network.
+  - **Done Criteria:**
+    - `packages/ui` and all apps pass `bun run typecheck`, `bun run lint` and `bun run build`.
+    - The counter renders the theme in dark and light, with square corners and self-hosted fonts.
+    - Every Input, Select trigger and Button measures 48px, and inputs and selects share the same `bg-field` surface.
+    - No raw hex or palette colours appear in `apps/*`, and there are no Next.js imports.
 - **Phase 5A — `apps/counter` (`:14200`) Shell, Shift Lock, Repair Intake & Repair History:**
-  - Compose `CounterShell.tsx` + `PinLockOverlay.tsx` in `__root.tsx`, plus `bind.tsx` for one-time owner outlet binding.
-  - Compose `intake.tsx` from small step components (`DevicePickerStep.tsx`, `CustomerIssueStep.tsx`, `TermsSignatureStep.tsx`, `ThermalReceipt80mm.tsx`).
+  - Follow the reference layouts in `docs/design-system.md` §1.
+  - **Offline foundation:** configure `vite-plugin-pwa` (precache shell + fonts, installable manifest), a Dexie read cache (outlets, taxonomy, shop settings/T&C, staff), TanStack Query `networkMode: "offlineFirst"`, and the header `ConnectionIndicator`.
+  - Compose `CounterShell.tsx` (`AppShell`: branch + terminal badge, staff dropdown, `LOCK COUNTER`) + `PinLockOverlay.tsx` in `__root.tsx`.
+  - Add `bind.tsx`: a one-time owner outlet binding screen with the split layout (headline + terminal/branch status cards on the left, sign-in card on the right with a "bind this device" checkbox revealing `TERMINAL NAME | BRANCH`).
+  - Compose `intake.tsx` as a 6-step `StepperTabs` flow (Device Type → Brand & Model → Issue → Customer → Tech & Terms → Summary). It uses `SelectableTile` pickers, a right-hand `SummaryPanel` (bottom sheet on tablet/phone) and a `StickyFooterNav`. Submission queues through the outbox with `clientMutationId`. Build it from small step components (`DevicePickerStep.tsx`, `CustomerIssueStep.tsx`, `TermsSignatureStep.tsx`, `ThermalReceipt80mm.tsx`).
   - Compose `repairs.tsx` from `RepairHistoryTable.tsx`, `RepairDetailDrawer.tsx`, and `WhatsappHandoffModal.tsx` (`wa.me` deep link + QR code for `/t/$techToken`).
   - **Done Criteria:** Complete repair intake flow renders 80mm print view with QR and generates a valid `wa.me` technician handoff link.
 - **Phase 5B — `apps/counter` (`:14200`) Unified POS, Sales History & Dexie Offline Outbox:**
-  - Compose `index.tsx` (Unified POS) from `CatalogGrid.tsx` (with `CrossBranchStockDrawer.tsx` across all 4 Terengganu branches), `ReadyRepairsModal.tsx`, `PosCartPanel.tsx`, and `ThermalReceipt80mm.tsx`.
+  - Compose `index.tsx` (Unified POS: catalog + ready-repairs column on the left, `PosCartPanel` summary on the right with subtotal/discount/payment/total and one `xl` `COMPLETE SALE` CTA) from `CatalogGrid.tsx` (with `CrossBranchStockDrawer.tsx` across all 4 Terengganu branches), `ReadyRepairsModal.tsx`, `PosCartPanel.tsx`, and `ThermalReceipt80mm.tsx`.
   - Compose `sales.tsx` from `SalesHistoryTable.tsx`, `SaleDetailDrawer.tsx`, and `ManagerPinModal.tsx` void flow.
-  - Configure Dexie (`dexie`) IndexedDB catalog/taxonomy cache + idempotent `clientMutationId` offline sync outbox for offline-resilient intake and POS checkout.
+  - Extend the 5A Dexie cache with the catalog and ready repairs. Complete the idempotent `clientMutationId` outbox (ordered replay, `QUEUED/SYNCING/SYNCED/FAILED` UI with retry, `PENDING SYNC` mark on offline receipts) for intake and POS checkout.
   - **Done Criteria:** Scanning a barcode adds item to cart; settling a mixed cart prints an 80mm receipt; offline mutations replay idempotently via `clientMutationId`.
 - **Phase 5C — `apps/admin` (`:14100`) Backoffice & `apps/tracker` (`:14300`) Mobile SPA:**
   - **`apps/admin`:** `login.tsx` (unbound Better Auth login), `inventory.tsx` (`StockMatrixTable.tsx`, `StockInModal.tsx`, `TransferStockModal.tsx`, `StockAdjustmentModal.tsx`, `MovementLedgerTable.tsx`), `catalog.tsx` (`CatalogItemFormModal.tsx` + `TaxonomyManager.tsx`), `staff.tsx` (`StaffTable.tsx` + `StaffFormModal.tsx`), and `settings.tsx` (`OutletFormModal.tsx` + `ShopSettingsForm.tsx`).
   - **`apps/tracker`:** `r.$trackingToken.tsx` (`RepairStatusStepper.tsx`, `RepairCostBreakdown.tsx`, `RepairPhotoGallery.tsx`) and `t.$techToken.tsx` (`PinPad.tsx` unlock + `TechTicketWorkbench.tsx`).
+  - Both apps use the same `@baiki/ui` shell, tokens and 48px controls. The tracker is phone-first, and `/t/$techToken` reuses `PinPad` with `PhotoUploader` camera capture.
   - **Done Criteria:** All routes in `admin` and `tracker` build cleanly (`bun run build`) and pass end-to-end flows.
 - **Phase 5D — Deepsky CSV Importer & Singapore VPS Production Cutover:**
   - Create `apps/api/src/scripts/import-deepsky.ts` (idempotent CLI script accepting `--file` and `--outlet` to parse Deepsky POS CSV exports, convert RM prices to integer `sen`, upsert `catalog_items`, and set initial `outlet_stock` via `applyStockMovement`).

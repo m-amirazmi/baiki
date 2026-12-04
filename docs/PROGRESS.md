@@ -121,8 +121,9 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Phase 5 - UI Primitives & Frontend Apps
 
-- [ ] **5A-Pre** Unstyled atomic primitives in `packages/ui`
-  - `packages/ui/src/index.ts` is an empty `export {}`. No components yet.
+- [ ] **5A-Pre** Design system (shadcn/ui + AfixGadget theme) & atomic primitives in `packages/ui`
+  - `packages/ui/src/index.ts` is an empty `export {}`. No components yet. Tailwind, shadcn and fonts are not installed.
+  - UI decisions are locked in `docs/design-system.md`: 48px controls, a shared `bg-field` surface, square corners, `#FFD100` accent, a dark-first counter, touch-friendly and offline-first rules.
 - [ ] **5A** Counter shell, shift lock, repair intake & history
   - Counter has only the 0C scaffold (`counter-home.tsx`, root layout). No `CounterShell`, `PinLockOverlay`, `bind`, `intake`, or `repairs`.
 - [ ] **5B** Counter unified POS, sales history & Dexie outbox
@@ -134,5 +135,5 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5A-Pre - Unstyled atomic primitives in `packages/ui`.**
+**5A-Pre - Design system (shadcn/ui + AfixGadget theme) & atomic primitives in `packages/ui`.** Follow `docs/design-system.md`.
 Direct implementation (no `architect`): `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
