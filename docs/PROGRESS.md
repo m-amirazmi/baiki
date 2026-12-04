@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `28af374`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history) and Phase 5A.1 (counter hardening and E2E) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `c529ec3`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E) and Phase 5A.2 (EN/MS i18n) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -177,7 +177,19 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - Offline receipt QR still points to `/r/pending`. Moves to **5A.3**.
   - Chromium is installed locally; on WSL it needs `libnss3 libnspr4 libasound2t64`.
   - Branding assets: `packages/ui/src/assets/brand/afixgadget-logo{,-black,-white}.png` (owner logo, trimmed).
-- [ ] **5A.2** EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels)
+- [x] **5A.2** EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels). `14e7a59`, `d087396`, `c610994`, `e39ac23`, `0935493`, `c529ec3`
+  - Shared: typed dictionary in `packages/shared/src/i18n/` (`en.ts` key source, `ms.ts` typed `Record<keyof typeof en, string>`), `t()` with `{name}` interpolation, `tn()` plurals, `MS_NEEDS_REVIEW` (`i18n/review.ts`). 211 keys. Key and placeholder parity tests in `i18n.test.ts`.
+  - UI: `I18nProvider` and `useT()` in `packages/ui` (`baiki-locale` in localStorage, default EN, sets `<html lang>`). `LocaleToggle` in the sidebar footer. Primitives routed through `t()`.
+  - Counter: every visible string, including the wa.me message and the 80mm receipt, goes through `t()`. Admin and tracker are wrapped in `I18nProvider` only.
+  - E2E: `E2E_LOCALE=EN|MS` and root `test:e2e:all`. Covers toggle, `<html lang>` and persistence after reload.
+  - Verification (caller-reported, not re-run here): `typecheck` 8/8, `lint` 0 warnings and 0 errors, `bun test` 237 pass / 0 fail (32 files), `build` 4/4 with no chunk warnings, `test:e2e` passed in EN and MS (builder-reported).
+  - Open items:
+    - 175 of 211 MS strings are in `MS_NEEDS_REVIEW` and need native BM review. Least certain: `status.IN_REPAIR`, `status.READY`, `status.VOIDED`, `role.FRONTDESK`, `payment.SPLIT`, `payment.QR_DUITNOW`, `receipt.subtotal`/`tendered`/`change`, `pin.backspace`, `handoff.message*`, `intake.assignTechnician`/`unassignedHint`, `bind.titleLine1`/`2`, outbox terms.
+    - Non-component error strings are still English: `ApiRequestError` messages in `apps/counter/src/lib/api-error.ts`, server PIN error text, "Failed to fetch outlets". Could be keyed on `ApiRequestError.code`.
+    - Static strings not translated: `index.html` title, PWA manifest name, logo alt text.
+    - `scripts/` is not covered by typecheck, and it imports the shared i18n files by relative path.
+    - E2E locale toggle is exercised at desktop width only.
+    - Admin and tracker scaffold strings are not translated (wrap only).
 - [ ] **5A.3** Offline-safe repair tracking QR (architect-gated)
 - [ ] **5B** Counter unified POS, sales history & Dexie outbox
   - Not started.
@@ -188,7 +200,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5A.2 - EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels).** Spec is in `CLAUDE.md` §7. Source strings are in `../afixgadget-baiki/modules/shared/language.tsx`.
-Direct implementation (no `architect`): `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
+**5A.3 - Offline-safe repair tracking QR (`apps/api`, `packages/shared`, `apps/counter`).** Spec is in `CLAUDE.md` §7.
+Architect-gated: invoke `architect` first, then `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
 
-Then 5A.3 (architect-gated), then 5B (architect-gated). i18n goes before 5B so the POS screens use `t()` from the start.
+Then 5B (architect-gated). i18n is in place, so the POS screens use `t()` from the start.
