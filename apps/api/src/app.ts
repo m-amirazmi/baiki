@@ -4,9 +4,13 @@ import { fromTypes, openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { auth } from "./lib/auth";
 import { allowedOrigins } from "./lib/env";
+import { errorHandler } from "./lib/errors";
+import { authRoutes } from "./modules/auth/routes";
+import { staffRoutes } from "./modules/staff/routes";
 import { shopRoutes } from "./modules/shop/routes";
 
 export const app = new Elysia()
+  .use(errorHandler)
   .use(
     cors({
       origin: allowedOrigins,
@@ -28,11 +32,12 @@ export const app = new Elysia()
       },
     }),
   )
+  .use(authRoutes)
   .all("/api/auth/*", ({ request }) => auth.handler(request), {
     parse: "none",
     detail: { hide: true },
   })
   .get("/api/health", () => ({ status: "ok" as const }))
-  .group("/api", (api) => api.use(shopRoutes));
+  .group("/api", (api) => api.use(shopRoutes).use(staffRoutes));
 
 export type App = typeof app;

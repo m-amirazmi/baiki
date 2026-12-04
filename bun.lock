@@ -115,6 +115,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@baiki/api": "workspace:*",
+        "@baiki/shared": "workspace:*",
         "@elysiajs/eden": "^1.4.9",
       },
       "devDependencies": {

@@ -2,10 +2,12 @@
  * Sliding-window PIN rate limiter. State is in-memory and PER-PROCESS.
  *
  * Key formats:
- *   pin:terminal:<outletId>   counter shift unlock
+ *   pin:terminal:<terminalId> counter shift unlock
  *   pin:tech:<techToken>      tech workbench unlock
  *   pin:manager:<outletId>    manager PIN override
- *   pin:ip:<ip>               per-client IP
+ *   pinset:actor:<userId>     staff PIN set/create by an admin actor
+ *   bind:ip:<ip>              terminal bind per client IP (credentialRateLimiter)
+ *   bind:email:<email>        terminal bind per email (credentialRateLimiter)
  */
 export interface PinRateLimiterOptions {
   maxAttempts?: number;
@@ -89,6 +91,10 @@ export function createPinRateLimiter(options: PinRateLimiterOptions = {}) {
 }
 
 export const pinRateLimiter = createPinRateLimiter();
+export const credentialRateLimiter = createPinRateLimiter({ maxAttempts: 5, windowMs: 60_000, lockoutMs: 300_000 });
 
-const timer = setInterval(() => pinRateLimiter.sweep(), 60_000);
+const timer = setInterval(() => {
+  pinRateLimiter.sweep();
+  credentialRateLimiter.sweep();
+}, 60_000);
 timer.unref();

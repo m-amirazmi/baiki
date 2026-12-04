@@ -6,6 +6,8 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
+  COOKIE_SECRET: z.string().min(32),
+  COOKIE_SECRET_PREVIOUS: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32).optional()),
   ADMIN_ORIGIN: z.url().default("http://localhost:14100"),
   COUNTER_ORIGIN: z.url().default("http://localhost:14200"),
   TRACKER_ORIGIN: z.url().default("http://localhost:14300"),
@@ -20,3 +22,8 @@ export const env = parsed.data;
 export const isProd = env.NODE_ENV === "production";
 export const allowedOrigins = [env.ADMIN_ORIGIN, env.COUNTER_ORIGIN, env.TRACKER_ORIGIN];
 export const authTrustedOrigins = [env.ADMIN_ORIGIN, env.COUNTER_ORIGIN];
+export const cookieSecrets: string[] = env.COOKIE_SECRET_PREVIOUS
+  ? [env.COOKIE_SECRET, env.COOKIE_SECRET_PREVIOUS]
+  : [env.COOKIE_SECRET];
+export const counterOrigins = [env.COUNTER_ORIGIN];
+export const adminOrigins = [env.ADMIN_ORIGIN];
