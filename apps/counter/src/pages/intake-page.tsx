@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button, PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
-import { formatSen } from "@baiki/shared";
+import { formatSen, generateRepairToken } from "@baiki/shared";
 import { BrandModelStep } from "../components/intake/brand-model-step";
 import { CustomerStep } from "../components/intake/customer-step";
 import { DeviceTypeStep } from "../components/intake/device-type-step";
@@ -37,6 +37,8 @@ export function IntakePage() {
   const [saving, setSaving] = useState(false);
   // One id per intake draft: replays of this ticket are idempotent server-side.
   const mutationId = useRef(uuidv7());
+  // Generated here so the receipt QR is final even when printed offline.
+  const trackingToken = useRef(generateRepairToken());
 
   const patch = useCallback((change: Partial<IntakeDraft>) => setDraft((current) => ({ ...current, ...change })), []);
   const tree = useMemo(() => taxonomy.data ?? [], [taxonomy.data]);
@@ -51,10 +53,11 @@ export function IntakePage() {
     setSubmittedId(null);
     setSubmitError(null);
     mutationId.current = uuidv7();
+    trackingToken.current = generateRepairToken();
   };
 
   const submit = async () => {
-    const payload = buildIntakePayload(draft, tree, mutationId.current);
+    const payload = buildIntakePayload(draft, tree, mutationId.current, trackingToken.current);
     if (!payload || !shop.data) return;
     setSaving(true);
     setSubmitError(null);

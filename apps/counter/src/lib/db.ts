@@ -1,5 +1,5 @@
 import { Dexie, type EntityTable } from "dexie";
-import { authMeSchema, type AuthMeDto } from "@baiki/shared";
+import { authMeSchema, generateRepairToken, type AuthMeDto } from "@baiki/shared";
 import type {
   CategoryTree,
   CounterTechnicianDto,
@@ -20,6 +20,9 @@ export interface IntakeOutboxResult {
   techToken: string;
 }
 
+/** Intake payload as queued: always carries the client-generated tracking token. */
+export type IntakePayload = CreateRepairInput & { clientMutationId: string; trackingToken: string };
+
 /** Everything the 80mm receipt needs, captured at submit time so it prints offline. */
 export interface IntakeReceiptSnapshot {
   outletName: string;
@@ -39,7 +42,9 @@ export interface OutboxEntry {
   /** Primary key. Also sent to the API for server-side idempotency. */
   clientMutationId: string;
   kind: "REPAIR_INTAKE";
-  payload: CreateRepairInput;
+  payload: IntakePayload;
+  /** True when the tracking token changed after a receipt may already have been printed. */
+  reprintRequired: boolean;
   receipt: IntakeReceiptSnapshot;
   /** Provisional local number until the server assigns R-YYMM-XXXX. */
   provisionalNumber: string;
@@ -80,6 +85,27 @@ class CounterDb extends Dexie {
       outbox: "clientMutationId, status, createdAt",
       kv: "key",
     });
+    this.version(2)
+      .stores({
+        outlets: "id",
+        taxonomy: "scope",
+        shopSettings: "id",
+        staff: "id, outletId",
+        outbox: "clientMutationId, status, createdAt",
+        kv: "key",
+      })
+      .upgrade((tx) =>
+        tx
+          .table("outbox")
+          .toCollection()
+          .modify((row: OutboxEntry) => {
+            row.reprintRequired ??= false;
+            if (row.status !== "SYNCED" && !row.payload.trackingToken) {
+              row.payload.trackingToken = generateRepairToken();
+              row.reprintRequired = true;
+            }
+          }),
+      );
   }
 }
 

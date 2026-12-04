@@ -1,7 +1,7 @@
 import { api } from "./api";
 import { ApiRequestError, unwrap } from "./api-error";
-import { counterDb, type IntakeReceiptSnapshot, type OutboxEntry } from "./db";
-import type { CreateRepairInput } from "@baiki/shared";
+import { generateRepairToken, TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
+import { counterDb, type IntakePayload, type IntakeReceiptSnapshot, type OutboxEntry } from "./db";
 
 let processing = false;
 
@@ -10,13 +10,14 @@ export const provisionalTicketNumber = (clientMutationId: string): string =>
   `LOCAL-${clientMutationId.slice(-6).toUpperCase()}`;
 
 export async function enqueueIntake(
-  payload: CreateRepairInput & { clientMutationId: string },
+  payload: IntakePayload,
   receipt: IntakeReceiptSnapshot,
 ): Promise<OutboxEntry> {
   const entry: OutboxEntry = {
     clientMutationId: payload.clientMutationId,
     kind: "REPAIR_INTAKE",
     payload,
+    reprintRequired: false,
     receipt,
     provisionalNumber: provisionalTicketNumber(payload.clientMutationId),
     status: "QUEUED",
@@ -51,6 +52,7 @@ async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
     await counterDb.outbox.update(id, {
       status: "SYNCED",
       error: null,
+      reprintRequired: entry.reprintRequired || repair.trackingToken !== entry.payload.trackingToken,
       result: {
         repairId: repair.id,
         ticketNumber: repair.ticketNumber,
@@ -61,6 +63,12 @@ async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
     return "DONE";
   } catch (cause) {
     const error = cause instanceof ApiRequestError ? cause : new ApiRequestError({ status: 0, code: "UNKNOWN", message: String(cause) });
+    if (error.status === 409 && error.code === TRACKING_TOKEN_CONFLICT && !entry.reprintRequired) {
+      // Astronomically unlikely collision: new token, keep clientMutationId, retry once. The printed QR is now stale.
+      const payload = { ...entry.payload, trackingToken: generateRepairToken() };
+      await counterDb.outbox.update(id, { payload, reprintRequired: true });
+      return replay({ ...entry, payload, reprintRequired: true, attempts: entry.attempts + 1 });
+    }
     if (isTransient(error)) {
       await counterDb.outbox.update(id, { status: "QUEUED", error: error.message });
       return "STOP";

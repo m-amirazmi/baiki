@@ -1,4 +1,5 @@
-import { myPhoneSchema, type CategoryTree, type CreateRepairInput, type TranslationKey } from "@baiki/shared";
+import { myPhoneSchema, type CategoryTree, type TranslationKey } from "@baiki/shared";
+import type { IntakePayload } from "./db";
 
 export const INTAKE_STEPS = [
   { key: "device", labelKey: "intake.step.device" },
@@ -84,12 +85,14 @@ export function buildIntakePayload(
   draft: IntakeDraft,
   tree: CategoryTree[],
   clientMutationId: string,
-): (CreateRepairInput & { clientMutationId: string }) | null {
+  trackingToken: string,
+): IntakePayload | null {
   if (!draft.signature) return null;
   const imei = draft.imei.trim();
   const passcode = draft.passcode.trim();
   return {
     clientMutationId,
+    trackingToken,
     customer: { name: draft.customerName.trim(), phone: draft.phone },
     brandId: draft.brandId,
     modelId: draft.modelId,

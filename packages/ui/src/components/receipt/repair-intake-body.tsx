@@ -21,7 +21,9 @@ export function RepairIntakeBody({ data }: { data: RepairIntakeReceiptData }) {
       <ReceiptRow label={t("receipt.deposit")} value={formatSen(data.depositPaidSen)} />
       <ReceiptRule />
       <div className="flex flex-col items-center gap-1">
-        <QRCodeSVG value={data.trackingUrl} size={120} marginSize={1} />
+        <div data-testid="tracking-qr" data-tracking-url={data.trackingUrl}>
+          <QRCodeSVG value={data.trackingUrl} size={120} marginSize={1} />
+        </div>
         <p className="text-center">{t("receipt.scanToTrack")}</p>
       </div>
       <ReceiptRule />
