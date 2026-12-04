@@ -1,6 +1,7 @@
 import { EmptyState, SelectableTile } from "@baiki/ui";
 import { LaptopIcon, SmartphoneIcon, TabletIcon, WrenchIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { assetUrl, plural } from "../../lib/format";
 import type { TaxonomyStepProps } from "./step-props";
 
 function categoryIcon(slug: string): ReactNode {
@@ -18,8 +19,9 @@ export function DeviceTypeStep({ tree, draft, onChange }: TaxonomyStepProps) {
         <SelectableTile
           key={category.id}
           icon={categoryIcon(category.slug)}
+          imageSrc={assetUrl(category.imageKey)}
           title={category.name}
-          subtitle={`${category.brands.length} brands`}
+          subtitle={plural(category.brands.length, "brand")}
           selected={draft.categoryId === category.id}
           onClick={() =>
             onChange(

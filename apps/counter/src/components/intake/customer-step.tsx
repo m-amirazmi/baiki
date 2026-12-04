@@ -15,7 +15,8 @@ export function CustomerStep({ draft, onChange }: StepProps) {
     queryFn: () => unwrap(api.customers.lookup.get({ query: { phone: draft.phone } })),
     enabled: online && valid,
     networkMode: "online",
-    staleTime: 60_000,
+    // A miss is never cached: the customer may be created by an intake moments later.
+    staleTime: (query) => (query.state.data?.customer ? 60_000 : 0),
   });
   const found = lookup.data?.customer ?? null;
 

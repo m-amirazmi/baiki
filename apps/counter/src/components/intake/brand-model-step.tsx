@@ -1,5 +1,6 @@
 import { EmptyState, FormField, Input, SelectableTile } from "@baiki/ui";
 import { PencilLineIcon, SmartphoneIcon } from "lucide-react";
+import { assetUrl, plural } from "../../lib/format";
 import { findSelection } from "../../lib/intake-draft";
 import type { TaxonomyStepProps } from "./step-props";
 
@@ -17,8 +18,9 @@ export function BrandModelStep({ tree, draft, onChange }: TaxonomyStepProps) {
             <SelectableTile
               key={item.id}
               icon={<SmartphoneIcon />}
+              imageSrc={assetUrl(item.logoKey)}
               title={item.name}
-              subtitle={`${item.models.length} models`}
+              subtitle={plural(item.models.length, "model")}
               selected={draft.brandId === item.id}
               onClick={() => onChange({ brandId: item.id, modelId: null, otherModel: false, customDevice: "" })}
             />
@@ -32,6 +34,7 @@ export function BrandModelStep({ tree, draft, onChange }: TaxonomyStepProps) {
             {brand.models.map((item) => (
               <SelectableTile
                 key={item.id}
+                imageSrc={assetUrl(item.imageKey)}
                 title={item.name}
                 selected={draft.modelId === item.id}
                 onClick={() => onChange({ modelId: item.id, otherModel: false, customDevice: "" })}

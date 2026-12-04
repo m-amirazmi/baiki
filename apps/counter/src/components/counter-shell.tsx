@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { AppShell, Badge, Button, ConnectionIndicator, type NavGroup } from "@baiki/ui";
+import { AppShell, Badge, BrandLogo, Button, ConnectionIndicator, type NavGroup } from "@baiki/ui";
 import { ClipboardListIcon, LockIcon, ShoppingCartIcon, WrenchIcon } from "lucide-react";
 import { useLock } from "../lib/auth";
 import { usePendingCount, useOutboxSync } from "../lib/use-outbox";
@@ -38,7 +38,8 @@ export function CounterShell({ children }: { children: ReactNode }) {
   return (
     <AppShell
       nav={nav}
-      brand={<span className="text-xl">Baiki</span>}
+      // The sidebar is dark in both themes, so the white artwork is always the legible one here.
+      brand={<BrandLogo variant="white" alt="AfixGadget Baiki" />}
       renderLink={({ item, className, children: content }) => {
         const to = TARGETS[item.key as keyof typeof TARGETS];
         return (
@@ -50,11 +51,11 @@ export function CounterShell({ children }: { children: ReactNode }) {
       sidebarFooter={renderThemeToggle}
       headerLeft={
         <div className="flex min-w-0 items-center gap-2">
+          <Badge className="shrink-0 font-mono">{terminal.outlet.code}</Badge>
           <span className="truncate text-base font-extrabold uppercase tracking-tight">{terminal.outlet.name}</span>
           <Badge variant="outline" className="font-mono max-sm:hidden">
             {terminalName}
           </Badge>
-          <Badge className="font-mono max-sm:hidden">{terminal.outlet.code}</Badge>
         </div>
       }
       headerRight={

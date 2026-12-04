@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ConnectionIndicator, Skeleton, StatusChip } from "@baiki/ui";
+import { BrandLogo, ConnectionIndicator, Skeleton, StatusChip } from "@baiki/ui";
 import { BindForm } from "../components/bind-form";
 import { BindStatusCards } from "../components/bind-status-cards";
 import { OfflineNotice } from "../components/offline-notice";
@@ -16,6 +16,7 @@ export function BindPage() {
     <div className="afix-top-bar afix-grid-bg flex min-h-dvh flex-col">
       <div className="mx-auto grid w-full max-w-6xl flex-1 content-center gap-10 p-6 lg:grid-cols-2">
         <section className="flex flex-col justify-center gap-6">
+          <BrandLogo className="h-14 self-start" />
           <StatusChip tone="attention">Counter system • Baiki POS</StatusChip>
           <h1 className="text-4xl font-extrabold uppercase leading-none tracking-tight md:text-6xl">
             Bind this
@@ -27,7 +28,12 @@ export function BindPage() {
           </p>
           <BindStatusCards terminal={terminal} outlets={outlets.data ?? []} selectedOutletId={outletId} />
         </section>
-        <section className="flex flex-col justify-center">
+        <section className="relative isolate flex flex-col justify-center">
+          <div
+            aria-hidden="true"
+            data-testid="bind-diagonal"
+            className="absolute -inset-6 -z-10 bg-sidebar-primary [clip-path:polygon(18%_0,100%_0,100%_100%,0_100%)] max-lg:hidden"
+          />
           {outlets.isPending ? (
             <Skeleton className="h-96 w-full" />
           ) : outlets.data ? (

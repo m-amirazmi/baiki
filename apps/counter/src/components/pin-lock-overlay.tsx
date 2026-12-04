@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ConnectionIndicator, PinPad, StatusChip, useOnlineStatus } from "@baiki/ui";
+import { BrandLogo, ConnectionIndicator, PinPad, StatusChip, useOnlineStatus } from "@baiki/ui";
 import type { TerminalStateDto } from "@baiki/shared";
 import { ApiRequestError } from "../lib/api-error";
 import { useUnlock } from "../lib/auth";
@@ -30,6 +30,7 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
         <ConnectionIndicator />
       </div>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 p-4">
+        <BrandLogo className="h-12 self-center" />
         <header className="afix-accent-bar flex flex-col gap-1 border bg-card p-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             {terminalName} • {terminal.outlet.code}
