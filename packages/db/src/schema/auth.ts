@@ -14,7 +14,7 @@ export const users = pgTable(
     email: text("email").notNull().unique(),
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
-    role: userRoleEnum("role").notNull().default("frontdesk"),
+    role: userRoleEnum("role").notNull().default("FRONTDESK"),
     pinHash: text("pin_hash"),
     phone: text("phone"),
     outletId: uuid("outlet_id").references(() => outlets.id, { onDelete: "restrict" }),

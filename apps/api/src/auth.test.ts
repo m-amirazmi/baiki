@@ -56,7 +56,7 @@ describe("better-auth hardening", () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { user: Record<string, unknown> };
-    expect(body.user.role).toBe("owner");
+    expect(body.user.role).toBe("OWNER");
     expect(body.user.outletId ?? null).toBeNull();
     expect(body.user.status).toBe("ACTIVE");
     expect("pinHash" in body.user).toBe(false);

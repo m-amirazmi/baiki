@@ -44,17 +44,17 @@ const errCode = async (res: Response) => (await json<{ error: { code: string } }
 
 describe("update", () => {
   test("manager scope: other outlet and owner are 404, promotion is 403", async () => {
-    const other = await createTempStaff({ role: "frontdesk", outletCode: "DGN" });
-    const mine = await createTempStaff({ role: "frontdesk", outletCode: "KT-HQ" });
+    const other = await createTempStaff({ role: "FRONTDESK", outletCode: "DGN" });
+    const mine = await createTempStaff({ role: "FRONTDESK", outletCode: "KT-HQ" });
     const ownerId = await userIdByEmail(OWNER_EMAIL);
     expect((await call(manager, "PATCH", `/${other.id}`, { name: "TEST-x" })).status).toBe(404);
     expect((await call(manager, "PATCH", `/${ownerId}`, { name: "TEST-x" })).status).toBe(404);
-    expect((await call(manager, "PATCH", `/${mine.id}`, { role: "outlet_manager" })).status).toBe(403);
+    expect((await call(manager, "PATCH", `/${mine.id}`, { role: "OUTLET_MANAGER" })).status).toBe(403);
     expect((await call(manager, "PATCH", `/${mine.id}`, { name: "TEST-renamed" })).status).toBe(200);
   });
 
   test("owner moving a staff member to another outlet clears the PIN", async () => {
-    const temp = await createTempStaff({ role: "technician", outletCode: "KT-HQ" });
+    const temp = await createTempStaff({ role: "TECHNICIAN", outletCode: "KT-HQ" });
     const res = await call(owner, "PATCH", `/${temp.id}`, { outletId: dgn });
     expect(res.status).toBe(200);
     const dto = await json<StaffDto>(res);
@@ -63,8 +63,8 @@ describe("update", () => {
   });
 
   test("deactivation blocks PIN unlock and deletes sessions", async () => {
-    const floor = await createTempStaff({ role: "frontdesk", outletCode: "KT-HQ" });
-    const mgr = await createTempStaff({ role: "outlet_manager", outletCode: "KT-HQ", password: true });
+    const floor = await createTempStaff({ role: "FRONTDESK", outletCode: "KT-HQ" });
+    const mgr = await createTempStaff({ role: "OUTLET_MANAGER", outletCode: "KT-HQ", password: true });
     const terminal = await bindTerminal("KT-HQ");
     expect((await unlock(terminal, floor.pin)).status).toBe(200);
     await signIn(mgr.email, mgr.password ?? "");
@@ -77,7 +77,7 @@ describe("update", () => {
 
   test("the last active owner cannot be deactivated or demoted", async () => {
     const ownerId = await userIdByEmail(OWNER_EMAIL);
-    for (const body of [{ status: "INACTIVE" }, { role: "outlet_manager", outletId: kt }]) {
+    for (const body of [{ status: "INACTIVE" }, { role: "OUTLET_MANAGER", outletId: kt }]) {
       const res = await call(owner, "PATCH", `/${ownerId}`, body);
       expect(res.status).toBe(409);
       expect(await errCode(res)).toBe("LAST_OWNER");
@@ -93,7 +93,7 @@ describe("update", () => {
 
 describe("set PIN", () => {
   test("conflict is 409; success makes the new PIN work and the old one fail", async () => {
-    const temp = await createTempStaff({ role: "frontdesk", outletCode: "KT-HQ" });
+    const temp = await createTempStaff({ role: "FRONTDESK", outletCode: "KT-HQ" });
     expect((await call(owner, "PATCH", `/${temp.id}/pin`, { pin: "4444" })).status).toBe(409);
     const next = randomTestPin();
     const res = await call(owner, "PATCH", `/${temp.id}/pin`, { pin: next });
@@ -105,7 +105,7 @@ describe("set PIN", () => {
   });
 
   test("manager may set own PIN but not another outlet's staff", async () => {
-    const other = await createTempStaff({ role: "frontdesk", outletCode: "DGN" });
+    const other = await createTempStaff({ role: "FRONTDESK", outletCode: "DGN" });
     expect((await call(manager, "PATCH", `/${other.id}/pin`, { pin: randomTestPin() })).status).toBe(404);
     expect((await call(manager, "PATCH", `/${other.id}/pin`, { pin: "12" })).status).toBe(400);
   });

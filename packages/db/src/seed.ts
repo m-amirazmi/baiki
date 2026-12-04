@@ -42,10 +42,10 @@ interface UserSeed {
 }
 
 const USER_SEEDS: UserSeed[] = [
-  { name: "AfixGadget Owner", email: "owner@afixgadget.my", role: "owner", outletCode: null, phone: null, pin: "1111", password: "Owner1234!" },
-  { name: "KT Manager", email: "manager.kt@afixgadget.my", role: "outlet_manager", outletCode: "KT-HQ", phone: null, pin: "2222", password: "Manager1234!" },
-  { name: "KT Frontdesk", email: "frontdesk.kt@afixgadget.my", role: "frontdesk", outletCode: "KT-HQ", phone: null, pin: "3333", password: null },
-  { name: "KT Technician", email: "tech.kt@afixgadget.my", role: "technician", outletCode: "KT-HQ", phone: "60123456789", pin: "4444", password: null },
+  { name: "AfixGadget Owner", email: "owner@afixgadget.my", role: "OWNER", outletCode: null, phone: null, pin: "1111", password: "Owner1234!" },
+  { name: "KT Manager", email: "manager.kt@afixgadget.my", role: "OUTLET_MANAGER", outletCode: "KT-HQ", phone: null, pin: "2222", password: "Manager1234!" },
+  { name: "KT Frontdesk", email: "frontdesk.kt@afixgadget.my", role: "FRONTDESK", outletCode: "KT-HQ", phone: null, pin: "3333", password: null },
+  { name: "KT Technician", email: "tech.kt@afixgadget.my", role: "TECHNICIAN", outletCode: "KT-HQ", phone: "60123456789", pin: "4444", password: null },
 ];
 
 interface TaxonomySeed {

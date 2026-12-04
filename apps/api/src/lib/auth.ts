@@ -55,7 +55,7 @@ export const auth = betterAuth({
             .from(schema.users)
             .where(eq(schema.users.id, session.userId))
             .limit(1);
-          if (!user || user.status !== "ACTIVE" || user.role === "technician" || user.role === "frontdesk") {
+          if (!user || user.status !== "ACTIVE" || user.role === "TECHNICIAN" || user.role === "FRONTDESK") {
             throw new APIError("FORBIDDEN", { message: "This account cannot sign in here." });
           }
         },
@@ -67,7 +67,7 @@ export const auth = betterAuth({
       role: {
         type: "string",
         required: false,
-        defaultValue: "frontdesk",
+        defaultValue: "FRONTDESK",
         input: false,
       },
       pinHash: {

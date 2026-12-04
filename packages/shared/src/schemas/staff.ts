@@ -40,12 +40,12 @@ export const createStaffSchema = z
   })
   .superRefine((v, ctx) => {
     const add = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
-    if (v.role === "owner") {
+    if (v.role === "OWNER") {
       if (v.outletId !== null) add("outletId", "Owners are not assigned to an outlet");
     } else if (v.outletId === null) {
       add("outletId", "outletId is required for non-owner staff");
     }
-    if (v.role === "owner" || v.role === "outlet_manager") {
+    if (v.role === "OWNER" || v.role === "OUTLET_MANAGER") {
       if (v.password === undefined) add("password", "password is required for owners and managers");
       if (v.email === undefined) add("email", "email is required for owners and managers");
     } else if (v.password !== undefined) {

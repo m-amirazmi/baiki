@@ -35,7 +35,7 @@ async function loadTarget(ex: DbTx | typeof db, id: string): Promise<Target> {
   return { ...row, hasCredential: row.credentialId !== null };
 }
 
-const isPrivileged = (r: UserRole) => r === "owner" || r === "outlet_manager";
+const isPrivileged = (r: UserRole) => r === "OWNER" || r === "OUTLET_MANAGER";
 const bad = (code: string, message: string) => new HttpError(400, code, message);
 
 /** Validates the resulting state of the target; pure apart from throwing. */
@@ -44,7 +44,7 @@ function plan(actor: AdminActor, target: Target, patch: UpdateStaffInput) {
   const role = patch.role ?? target.role;
   const outletId = patch.outletId === undefined ? target.outletId : patch.outletId;
   const status = patch.status ?? target.status;
-  if ((role === "owner") !== (outletId === null)) {
+  if ((role === "OWNER") !== (outletId === null)) {
     throw bad("INVALID_ROLE_OUTLET", "Owners have no outlet; all other roles require one");
   }
   if (patch.password !== undefined && !isPrivileged(role)) throw bad("INVALID_PASSWORD", "Floor staff cannot have a password");
@@ -53,9 +53,9 @@ function plan(actor: AdminActor, target: Target, patch: UpdateStaffInput) {
     if (email.endsWith(`@${FLOOR_EMAIL_DOMAIN}`)) throw bad("EMAIL_REQUIRED", "A real email is required for this role");
     if (!target.hasCredential && patch.password === undefined) throw bad("PASSWORD_REQUIRED", "A password is required for this role");
   }
-  const resetPin = outletId !== target.outletId || (role === "owner" && target.role !== "owner");
+  const resetPin = outletId !== target.outletId || (role === "OWNER" && target.role !== "OWNER");
   const revokeSessions = status === "INACTIVE" || role !== target.role || patch.password !== undefined;
-  const losesOwner = target.role === "owner" && target.status === "ACTIVE" && !(role === "owner" && status === "ACTIVE");
+  const losesOwner = target.role === "OWNER" && target.status === "ACTIVE" && !(role === "OWNER" && status === "ACTIVE");
   return { role, outletId, status, resetPin, revokeSessions, losesOwner };
 }
 
@@ -73,7 +73,7 @@ export async function updateStaff(actor: AdminActor, id: string, patch: UpdateSt
         const [others] = await tx
           .select({ n: sql<number>`count(*)::int` })
           .from(users)
-          .where(and(eq(users.role, "owner"), eq(users.status, "ACTIVE"), ne(users.id, id)));
+          .where(and(eq(users.role, "OWNER"), eq(users.status, "ACTIVE"), ne(users.id, id)));
         if (!others || others.n === 0) throw new HttpError(409, "LAST_OWNER", "At least one active owner is required");
       }
       await tx

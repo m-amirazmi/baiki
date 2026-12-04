@@ -70,7 +70,7 @@ export async function bindTerminal(p: BindParams): Promise<{ payload: TerminalPa
   if (!user || !account?.password || !valid) {
     throw new HttpError(401, "INVALID_CREDENTIALS", "Invalid email or password");
   }
-  if (user.status !== "ACTIVE" || user.role !== "owner") {
+  if (user.status !== "ACTIVE" || user.role !== "OWNER") {
     throw new HttpError(403, "FORBIDDEN", "Only an active owner can bind a terminal");
   }
   const [outlet] = await db
@@ -115,7 +115,7 @@ export async function resolveTerminal(payload: TerminalPayload | null): Promise<
     .from(users)
     .where(eq(users.id, payload.boundById))
     .limit(1);
-  if (owner?.role !== "owner" || owner.status !== "ACTIVE") return null;
+  if (owner?.role !== "OWNER" || owner.status !== "ACTIVE") return null;
   return {
     terminalId: payload.terminalId,
     outletId: payload.outletId,

@@ -6,7 +6,7 @@ import { HttpError } from "../../lib/errors";
 
 export interface AdminActor {
   userId: string;
-  role: "owner" | "outlet_manager";
+  role: "OWNER" | "OUTLET_MANAGER";
   outletId: string | null;
 }
 
@@ -19,9 +19,9 @@ export async function getAdminActor(headers: Headers): Promise<AdminActor> {
     .where(eq(users.id, session.user.id))
     .limit(1);
   if (!user || user.status !== "ACTIVE") throw new HttpError(403, "FORBIDDEN", "Access denied");
-  if (user.role === "owner") return { userId: user.id, role: "owner", outletId: null };
-  if (user.role === "outlet_manager" && user.outletId !== null) {
-    return { userId: user.id, role: "outlet_manager", outletId: user.outletId };
+  if (user.role === "OWNER") return { userId: user.id, role: "OWNER", outletId: null };
+  if (user.role === "OUTLET_MANAGER" && user.outletId !== null) {
+    return { userId: user.id, role: "OUTLET_MANAGER", outletId: user.outletId };
   }
   throw new HttpError(403, "FORBIDDEN", "Access denied");
 }

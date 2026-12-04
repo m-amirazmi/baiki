@@ -32,9 +32,9 @@ export async function assertPinAvailable(tx: DbTx, p: PinCheck): Promise<void> {
     });
   }
   const scope =
-    p.role === "owner" || p.outletId === null
+    p.role === "OWNER" || p.outletId === null
       ? sql`TRUE`
-      : sql`(outlet_id = ${p.outletId} OR role = 'owner')`;
+      : sql`(outlet_id = ${p.outletId} OR role = 'OWNER')`;
   const exclude = p.excludeUserId === null ? sql`TRUE` : sql`id <> ${p.excludeUserId}`;
   const rows = await tx.execute<{ pin_hash: string }>(
     sql`SELECT pin_hash FROM users WHERE pin_hash IS NOT NULL AND ${exclude} AND ${scope}`,

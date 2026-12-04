@@ -31,8 +31,8 @@ export async function unlockWithPin(
   const candidates = await db.execute<Candidate>(sql`
     SELECT id, name, role, outlet_id, pin_hash FROM users
     WHERE status = 'ACTIVE' AND pin_hash IS NOT NULL
-      AND ((outlet_id = ${terminal.outletId} AND role <> 'owner') OR role = 'owner')
-    ORDER BY (role = 'owner'), id
+      AND ((outlet_id = ${terminal.outletId} AND role <> 'OWNER') OR role = 'OWNER')
+    ORDER BY (role = 'OWNER'), id
   `);
   let match: Candidate | null = null;
   for (const c of candidates) {
@@ -72,7 +72,7 @@ export async function resolveStaff(
   `);
   const u = rows[0];
   if (!u || u.status !== "ACTIVE") return null;
-  if (u.role !== "owner" && u.outlet_id !== terminal.outletId) return null;
+  if (u.role !== "OWNER" && u.outlet_id !== terminal.outletId) return null;
   return {
     staff: { id: u.id, name: u.name, role: u.role, outletId: u.outlet_id },
     expiresAt: new Date(issued + STAFF_SESSION_MS).toISOString(),

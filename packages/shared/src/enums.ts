@@ -1,4 +1,4 @@
-export const USER_ROLES = ["owner", "outlet_manager", "frontdesk", "technician"] as const;
+export const USER_ROLES = ["OWNER", "OUTLET_MANAGER", "FRONTDESK", "TECHNICIAN"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const USER_STATUSES = ["ACTIVE", "INACTIVE"] as const;

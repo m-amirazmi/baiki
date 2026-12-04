@@ -47,7 +47,7 @@ describe("POST /api/auth/pin/unlock", () => {
 
   test("KT-HQ resolves frontdesk, technician, manager and owner PINs", async () => {
     const jar = await bindTerminal("KT-HQ");
-    for (const [pin, role] of [["3333", "frontdesk"], ["4444", "technician"], ["2222", "outlet_manager"], ["1111", "owner"]] as const) {
+    for (const [pin, role] of [["3333", "FRONTDESK"], ["4444", "TECHNICIAN"], ["2222", "OUTLET_MANAGER"], ["1111", "OWNER"]] as const) {
       const res = await unlock(jar, pin);
       expect(res.status).toBe(200);
       const body = await json<{ staff: { role: string } }>(res);
@@ -90,7 +90,7 @@ describe("GET /api/auth/me and lock", () => {
     const open = await req("GET", "/api/auth/me", { jar });
     const text = await open.text();
     expect(text).not.toMatch(/pinHash|pin_hash/);
-    expect((JSON.parse(text) as Me).staff?.role).toBe("frontdesk");
+    expect((JSON.parse(text) as Me).staff?.role).toBe("FRONTDESK");
   });
 
   test("lock/unlock keeps the terminal and swaps staff", async () => {
@@ -105,7 +105,7 @@ describe("GET /api/auth/me and lock", () => {
     expect(locked.terminal?.terminalId).toBe(first.terminal?.terminalId ?? "");
     await unlock(jar, "4444");
     const second = await me(jar);
-    expect(second.staff?.role).toBe("technician");
+    expect(second.staff?.role).toBe("TECHNICIAN");
     expect(second.terminal?.terminalId).toBe(first.terminal?.terminalId ?? "");
   });
 
@@ -120,7 +120,7 @@ describe("GET /api/auth/me and lock", () => {
   });
 
   test("deactivated staff is no longer returned", async () => {
-    const temp = await createTempStaff({ role: "frontdesk", outletCode: "KT-HQ" });
+    const temp = await createTempStaff({ role: "FRONTDESK", outletCode: "KT-HQ" });
     const jar = await bindTerminal("KT-HQ");
     expect((await unlock(jar, temp.pin)).status).toBe(200);
     expect((await me(jar)).staff?.id).toBe(temp.id);

@@ -38,7 +38,7 @@ const call = (jar: Jar | undefined, method: string, path: string, body?: unknown
 const errCode = async (res: Response) => (await json<{ error: { code: string } }>(res)).error.code;
 const floorBody = (over: Record<string, unknown> = {}) => ({
   name: "TEST-new",
-  role: "technician",
+  role: "TECHNICIAN",
   outletId: dgn,
   pin: randomTestPin(),
   ...over,
@@ -98,7 +98,7 @@ describe("create", () => {
     expect((await call(owner, "POST", "", floorBody({ pin: "1111" }))).status).toBe(409);
     const ok = await call(owner, "POST", "", floorBody({ pin: "3333" }));
     expect(ok.status).toBe(201);
-    const ownerBody = floorBody({ role: "owner", outletId: null, pin: "3333", email: `test+${Bun.randomUUIDv7()}@example.test`, password: "Password123!" });
+    const ownerBody = floorBody({ role: "OWNER", outletId: null, pin: "3333", email: `test+${Bun.randomUUIDv7()}@example.test`, password: "Password123!" });
     const res = await call(owner, "POST", "", ownerBody);
     expect(res.status).toBe(409);
     expect(await errCode(res)).toBe("PIN_CONFLICT");
@@ -107,10 +107,10 @@ describe("create", () => {
   test("validation and lookups", async () => {
     const email = `test+${Bun.randomUUIDv7()}@example.test`;
     const cases: [Record<string, unknown>, number][] = [
-      [floorBody({ role: "owner", outletId: null, email }), 400],
+      [floorBody({ role: "OWNER", outletId: null, email }), 400],
       [floorBody({ password: "Password123!" }), 400],
       [floorBody({ outletId: null }), 400],
-      [floorBody({ role: "owner", email, password: "Password123!" }), 400],
+      [floorBody({ role: "OWNER", email, password: "Password123!" }), 400],
       [floorBody({ email: "x@floor.baiki.invalid" }), 400],
       [floorBody({ outletId: Bun.randomUUIDv7() }), 404],
     ];
@@ -123,8 +123,8 @@ describe("create", () => {
 
   test("manager can create only floor staff in own outlet", async () => {
     const email = `test+${Bun.randomUUIDv7()}@example.test`;
-    expect((await call(manager, "POST", "", floorBody({ role: "owner", outletId: null, email, password: "Password123!" }))).status).toBe(403);
-    expect((await call(manager, "POST", "", floorBody({ role: "outlet_manager", outletId: kt, email, password: "Password123!" }))).status).toBe(403);
+    expect((await call(manager, "POST", "", floorBody({ role: "OWNER", outletId: null, email, password: "Password123!" }))).status).toBe(403);
+    expect((await call(manager, "POST", "", floorBody({ role: "OUTLET_MANAGER", outletId: kt, email, password: "Password123!" }))).status).toBe(403);
     expect((await call(manager, "POST", "", floorBody({ outletId: dgn }))).status).toBe(403);
     expect((await call(manager, "POST", "", floorBody({ outletId: kt }))).status).toBe(201);
   });
