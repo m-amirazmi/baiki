@@ -11,6 +11,7 @@ import { credentialRateLimiter, pinRateLimiter } from "../lib/rate-limit";
 setDefaultTimeout(60_000);
 
 export const COUNTER_ORIGIN = "http://localhost:14200";
+export const TRACKER_ORIGIN = "http://localhost:14300";
 export const ADMIN_ORIGIN = "http://localhost:14100";
 export const OWNER_EMAIL = "owner@afixgadget.my";
 export const OWNER_PASSWORD = "Owner1234!";
@@ -197,3 +198,11 @@ export function cookieAttrs(res: Response, name: string): string {
 export function cookieClears(res: Response, name: string): boolean {
   return res.headers.getSetCookie().some((c) => c.startsWith(`${name}=`) && /max-age=0/i.test(c));
 }
+
+export interface TechReqOptions {
+  ip?: string;
+  origin?: string | null;
+}
+
+export const techReq = (jar: Jar, method: string, path: string, body?: unknown, opts: TechReqOptions = {}) =>
+  req(method, path, { jar, body, ip: opts.ip, origin: opts.origin === undefined ? TRACKER_ORIGIN : opts.origin });
