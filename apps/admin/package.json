@@ -1,0 +1,35 @@
+{
+  "name": "@baiki/admin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsr generate && tsc -b && vite build",
+    "typecheck": "tsr generate && tsc -b",
+    "lint": "oxlint -c ../../.oxlintrc.json src",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@baiki/api-client": "workspace:*",
+    "@baiki/shared": "workspace:*",
+    "@baiki/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "^1.170.46",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tanstack/react-query-devtools": "^5.108.4",
+    "@tanstack/react-router-devtools": "^1.167.4",
+    "@tanstack/router-cli": "^1.168.1",
+    "@tanstack/router-plugin": "^1.170.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.96.0",
+    "typescript": "7.0.2",
+    "vite": "^8.4.1"
+  }
+}

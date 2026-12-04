@@ -1,66 +1,41 @@
-# Environment variables
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Local env files
 .env
-.env.*
-!.env.example
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
-# Dependencies (Bun / Node)
-node_modules/
+# Testing
+coverage
 
-# Go binaries, live-reload & test artifacts
-/apps/api/bin/
-/apps/api/dist/
-/apps/api/tmp/
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-coverage.out
+# Turbo
+.turbo
 
-# Frontend & Vite build outputs
-dist/
-dist-ssr/
-.vite/
-*.local
+# Vercel
+.vercel
 
-# PWA / Service Worker generated files
-dev-dist/
-sw.js
-sw.js.map
-workbox-*.js
-workbox-*.js.map
+# Build Outputs
+.next/
+out/
+build
+dist
 
-# Optional: uncomment if you prefer regenerating OpenAPI client in CI instead of committing it
-# packages/api-client/src/gen/
 
-# Local Docker bind-mount data (if used instead of named volumes)
-db_data/
-storage_data/
-
-# Logs
-logs/
-*.log
+# Debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
 
-# Editor & IDE directories
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
-.idea/
-*.swp
-*.swo
-*~
-
-# Operating System files
+# Misc
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
+*.pem
+
+# TypeScript
+*.tsbuildinfo

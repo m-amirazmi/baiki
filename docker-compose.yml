@@ -1,48 +1,49 @@
 services:
-  db:
+  postgres:
     image: postgres:16-alpine
     container_name: baiki-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: baiki
-      POSTGRES_PASSWORD: baiki
-      POSTGRES_DB: baiki
+      POSTGRES_PASSWORD: baiki_secret
+      POSTGRES_DB: baiki_pos
     ports:
       - "5432:5432"
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U baiki -d baiki"]
+      test: ["CMD-SHELL", "pg_isready -U baiki -d baiki_pos"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
-  db-ui:
-    image: adminer:latest
-    container_name: baiki-db-ui
+  adminer:
+    image: adminer
+    container_name: baiki-adminer
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
     ports:
       - "8081:8080"
-    environment:
-      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      - postgres
 
-  storage:
+  rustfs:
     image: rustfs/rustfs:latest
     container_name: baiki-storage
     restart: unless-stopped
-    ports:
-      - "9000:9000" # S3 API endpoint
-      - "9001:9001" # RustFS Web Console UI
     environment:
-      RUSTFS_ACCESS_KEY: baikiadmin
-      RUSTFS_SECRET_KEY: baikiadmin123
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
       RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
     volumes:
-      - storage_data:/data
+      - rustfs_data:/data
 
 volumes:
-  db_data:
-  storage_data:
+  pgdata:
+  rustfs_data:

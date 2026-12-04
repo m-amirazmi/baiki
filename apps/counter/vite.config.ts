@@ -1,12 +1,17 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
+  envDir: "../../",
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react()],
+  server: {
+    port: 14200,
+    strictPort: true,
   },
-  plugins: [react()],
-  server: { port:5173 }
-})
+  preview: {
+    port: 14200,
+    strictPort: true,
+  },
+});
