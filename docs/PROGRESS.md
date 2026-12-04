@@ -1,9 +1,9 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last verified: 2026-12-05 against commit `bf9af1e`.
+Source of truth for phases: `CLAUDE.md` section 7. Last verified: 2026-12-05 against commit `a9f6cd9`.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
-Verification: API and counter were checked live (`curl`). `typecheck`, `lint`, and `bun test` were not re-run for this update.
+Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
 
 ## Phase 0 - Monorepo, Packages & Vertical Slice
 
@@ -38,19 +38,51 @@ Verification: API and counter were checked live (`curl`). `typecheck`, `lint`, a
 
 ## Phase 2 - RustFS Storage, Shop Settings & Visual Taxonomy
 
-- [~] **2A** RustFS S3 presigned uploads
-  - Done: `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` in `apps/api/package.json`.
-  - Missing: `lib/storage.ts`, `modules/storage/`, bucket check on startup, `POST /api/storage/presign-upload`.
-- [~] **2B** Shop settings, outlets CRUD & scoped taxonomy
-  - Done: `modules/shop/` has `GET /api/outlets` only (from 0C).
-  - Missing: `GET`/`PATCH /api/shop/settings`, `POST`/`PATCH /api/outlets`, `modules/taxonomy/` (empty directory).
+- [x] **2A** RustFS S3 presigned uploads. `897a3bf`, `69c8153`
+  - `lib/storage.ts`: S3 client with `forcePathStyle`, `ensureBucket` on startup, presign.
+  - `lib/object-key.ts` with `object-key.test.ts`.
+  - `modules/storage/routes.ts`: `POST /api/storage/presign-upload`. Admin-origin requests need an OWNER or OUTLET_MANAGER session. Other origins need a counter staff session.
+  - `packages/shared/src/schemas/storage.ts` (zod/v4 contracts).
+  - Not tested: live RustFS upload (browser `PUT`). Route guard branching has no automated test.
+- [x] **2B** Shop settings, outlets CRUD & scoped taxonomy. `e7c5bb8`, `581123b`, `ef6f447`
+  - Shared contracts: `e7c5bb8` (brand, model and scope param schemas).
+  - Shop: `GET` and `PATCH /api/shop/settings` (PATCH OWNER only).
+  - Outlets: `GET /api/outlets`, `GET /api/outlets/all`, `POST` and `PATCH /api/outlets` (OWNER only).
+  - Taxonomy: `GET /api/taxonomy/categories?scope=REPAIR|POS` (public, nested brands and models).
+  - Taxonomy admin: `GET /api/taxonomy/admin/categories`, plus CRUD for categories, scopes, brands and models (OWNER and OUTLET_MANAGER). Deactivate via `isActive`; no hard deletes.
+  - Role choice for taxonomy writes (OWNER and OUTLET_MANAGER) was the builder's call, not a spec requirement.
+  - Verified by `schema-test-runner`: `typecheck` 8/8, `lint` 8/8 clean, `bun test` 113 pass / 0 fail (11 new 2B tests).
+  - Not verified: live browser flows. The spec's done criterion (Apple/Samsung/Xiaomi nested under `scope=REPAIR`) was not explicitly checked via `curl`.
+  - Commits are local only and not pushed to origin.
 
 ## Phase 3 - Catalog & Atomic Multi-Branch Inventory
 
-- [ ] **3A** Unified catalog CRUD & barcode/SKU lookup
-  - `modules/inventory/` is an empty directory.
-- [ ] **3B** Atomic `applyStockMovement` engine & transfers
-  - No `applyStockMovement` exists. Requires `architect` first.
+- [x] **3A** Unified catalog CRUD & barcode/SKU lookup. `c6dd816`, `399af54`
+  - Shared: inventory item and per-outlet stock zod/v4 schemas (`c6dd816`). Nit: `const catalogItemBase =z.object({` in `packages/shared/src/schemas/catalog.ts` is missing a space (lint passed).
+  - `modules/inventory/{service.ts,routes.ts,inventory-items.test.ts}`.
+  - Routes: `GET` and `POST /api/inventory/items`, `PATCH /api/inventory/items/:id`. No `GET /items/:id`.
+  - Writes need OWNER or OUTLET_MANAGER. Reads accept an admin session on the admin origin or an unlocked counter staff. Counter sees active items only.
+  - `?barcode=` matches exact barcode or SKU. `?search=` is partial match. Stock is per outlet; `[]` when `trackStock=false`.
+  - Create and enabling `trackStock` initialise 0-qty `outlet_stock` rows.
+  - Errors: 409 `SKU_TAKEN` / `BARCODE_TAKEN`, 404 `ITEM_NOT_FOUND`.
+  - Verified by `schema-test-runner`: `typecheck` 8/8, `lint` 8/8 clean, `bun test` 121 pass / 0 fail.
+  - Not verified: live `curl` of the done criterion (exact barcode or SKU lookup).
+  - Commits are local only and not pushed to origin.
+- [x] **3B** Atomic `applyStockMovement` engine & transfers. `7e2c130`, `dafa5e9`, `16137fe`, `a9f6cd9`
+  - Shared contracts: `7e2c130` (stock movement, transfer and adjust schemas).
+  - Migration `0002`: `dafa5e9` makes `stock_movements` append-only via update trigger.
+  - Engine: `modules/inventory/stock-engine.ts` and `serial-ops.ts` (re-exported from `service.ts`), in `16137fe`.
+  - Lock order: `catalog_items` FOR SHARE, then `outlet_stock` FOR UPDATE (sorted), then `serialized_units` FOR UPDATE.
+  - 409s: `INSUFFICIENT_STOCK`, `IMEI_TAKEN`, `UNIT_NOT_AVAILABLE`, `SERIALIZED_NEGATIVE_FORBIDDEN`, `OUTLET_INACTIVE`.
+  - Negative stock only via owner override (`ownerOverride()`).
+  - `updateItem` rejects flipping `trackStock` or `isSerialized` while stock exists (409 `ITEM_HAS_STOCK`).
+  - Routes in `a9f6cd9`: `GET /api/inventory/stock`, `POST` stock-in, `POST` transfer, `POST` adjust, `GET` movements.
+  - Adjust requires a manager PIN, verified outside the transaction. Managers act only on their own outlet for transfer, stock-in and adjust, and can read movements for all outlets.
+  - Sold IMEI re-stock-in returns 409 `IMEI_TAKEN` (buyback deferred).
+  - Seed still writes `outlet_stock` and `stock_movements` directly (accepted exception).
+  - Verified by `schema-test-runner`: migrate OK (21 tables, trigger present), `db:seed` x3 idempotent, `typecheck` 8/8, `lint` clean, `bun test` 152 pass / 0 fail. Verification ran on the combined working tree; the split commits were not re-tested individually.
+  - Not verified: live `curl` of the done criterion. The transfer criterion is covered only by the automated test. Docker CLI was unavailable, so the existing Postgres on `:5432` was used.
+  - Commits are local only and not pushed to origin.
 
 ## Phase 4 - Repair Workbench, History & Unified POS
 
@@ -60,6 +92,7 @@ Verification: API and counter were checked live (`curl`). `typecheck`, `lint`, a
   - Tracker has scaffold routes and pages only (`0A`). Requires `architect` first.
 - [ ] **4C** Unified POS checkout, sales history & manager-PIN voids
   - `modules/sales/` is an empty directory. Requires `architect` first.
+  - Constraint carried from 3B: lock `sales` and `repair_tickets` headers before the `catalog_items` lock. Call `verifyManagerPin` before `db.transaction`.
 
 ## Phase 5 - UI Primitives & Frontend Apps
 
@@ -76,5 +109,5 @@ Verification: API and counter were checked live (`curl`). `typecheck`, `lint`, a
 
 ## Next up
 
-**2A - RustFS S3 presigned uploads** (`apps/api/src/lib/storage.ts`, `modules/storage/`).
-`architect` is not required for 2A per CLAUDE.md section 1. `builder` implements it, then `schema-test-runner` runs typecheck, lint, and test. Run `/clear` after the sub-phase.
+**4A - Customer upsert, repair intake & searchable history** (`modules/repair/`).
+Direct implementation, no `architect`: `builder`, `schema-test-runner`, `git-committer`, then `progress-tracker`. Run `/clear` after the sub-phase.
