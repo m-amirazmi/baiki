@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { AppShell, Badge, Button, ConnectionIndicator, type NavGroup } from "@baiki/ui";
+import { ClipboardListIcon, LockIcon, ShoppingCartIcon, WrenchIcon } from "lucide-react";
+import { useLock } from "../lib/auth";
+import { usePendingCount, useOutboxSync } from "../lib/use-outbox";
+import { useSession, useTerminalName } from "../lib/session-context";
+import { StaffMenu } from "./staff-menu";
+import { ThemeToggle } from "./theme-toggle";
+
+const renderThemeToggle = ({ rail }: { rail: boolean }) => <ThemeToggle rail={rail} />;
+
+const TARGETS = { pos: "/", intake: "/intake", repairs: "/repairs" } as const;
+
+function useNav(): NavGroup[] {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const active = (to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
+  return [
+    {
+      label: "Operations",
+      items: [
+        { key: "pos", label: "Point of Sale", icon: <ShoppingCartIcon />, href: TARGETS.pos, active: active(TARGETS.pos) },
+        { key: "intake", label: "Repair Intake", icon: <WrenchIcon />, href: TARGETS.intake, active: active(TARGETS.intake) },
+        { key: "repairs", label: "Repair History", icon: <ClipboardListIcon />, href: TARGETS.repairs, active: active(TARGETS.repairs) },
+      ],
+    },
+  ];
+}
+
+export function CounterShell({ children }: { children: ReactNode }) {
+  const { terminal } = useSession();
+  const terminalName = useTerminalName(terminal.terminalId);
+  const nav = useNav();
+  const lock = useLock();
+  const pending = usePendingCount();
+  useOutboxSync(true);
+
+  return (
+    <AppShell
+      nav={nav}
+      brand={<span className="text-xl">Baiki</span>}
+      renderLink={({ item, className, children: content }) => {
+        const to = TARGETS[item.key as keyof typeof TARGETS];
+        return (
+          <Link to={to} title={item.label} className={className} aria-current={item.active ? "page" : undefined}>
+            {content}
+          </Link>
+        );
+      }}
+      sidebarFooter={renderThemeToggle}
+      headerLeft={
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-base font-extrabold uppercase tracking-tight">{terminal.outlet.name}</span>
+          <Badge variant="outline" className="font-mono max-sm:hidden">
+            {terminalName}
+          </Badge>
+          <Badge className="font-mono max-sm:hidden">{terminal.outlet.code}</Badge>
+        </div>
+      }
+      headerRight={
+        <>
+          <ConnectionIndicator pendingCount={pending} />
+          <StaffMenu />
+          <Button
+            type="button"
+            variant="destructive"
+            aria-label="Lock counter"
+            disabled={lock.isPending}
+            onClick={() => lock.mutate(terminal)}
+          >
+            <LockIcon />
+            <span className="max-lg:hidden">Lock counter</span>
+          </Button>
+        </>
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}
