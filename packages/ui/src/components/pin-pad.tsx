@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeleteIcon } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { Button } from "./ui/button";
 
 export interface PinPadProps {
@@ -11,15 +12,8 @@ export interface PinPadProps {
   error?: string;
   /** Epoch ms until which input is locked (PIN lockout countdown). */
   lockedUntil?: number | null;
-  labels?: { clear: string; backspace: string; lockedFor: (seconds: number) => string };
   className?: string;
 }
-
-const defaultLabels = {
-  clear: "ESC",
-  backspace: "Backspace",
-  lockedFor: (seconds: number) => `Locked. Try again in ${seconds}s`,
-};
 
 const keyClass = "h-16 min-h-16 text-2xl font-bold select-none";
 
@@ -40,9 +34,9 @@ export function PinPad({
   disabled = false,
   error,
   lockedUntil,
-  labels = defaultLabels,
   className,
 }: PinPadProps) {
+  const { t } = useT();
   const [pin, setPin] = useState("");
   const lockSeconds = useLockoutSeconds(lockedUntil);
   const inactive = disabled || lockSeconds > 0;
@@ -81,7 +75,7 @@ export function PinPad({
 
   return (
     <div className={cn("mx-auto flex w-full max-w-xs flex-col gap-4", className)}>
-      <div className="flex justify-center gap-3" role="status" aria-label={`${pin.length} of ${length}`}>
+      <div className="flex justify-center gap-3" role="status" aria-label={t("pin.progress", { filled: pin.length, total: length })}>
         {Array.from({ length }, (_, index) => (
           <span
             key={index}
@@ -96,7 +90,7 @@ export function PinPad({
         ))}
       </div>
       <p role="alert" className="min-h-5 text-center text-sm text-destructive">
-        {lockSeconds > 0 ? labels.lockedFor(lockSeconds) : error}
+        {lockSeconds > 0 ? t("pin.lockedFor", { seconds: lockSeconds }) : error}
       </p>
       <div className="grid grid-cols-3 gap-2">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
@@ -104,13 +98,13 @@ export function PinPad({
             {digit}
           </Button>
         ))}
-        <Button type="button" variant="secondary" className={cn(keyClass, "text-base")} onClick={clear}>
-          {labels.clear}
+        <Button type="button" variant="secondary" className={cn(keyClass, "text-base uppercase")} onClick={clear}>
+          {t("pin.clear")}
         </Button>
         <Button type="button" variant="outline" className={keyClass} disabled={inactive} onClick={() => press("0")}>
           0
         </Button>
-        <Button type="button" variant="secondary" className={keyClass} aria-label={labels.backspace} onClick={backspace}>
+        <Button type="button" variant="secondary" className={keyClass} aria-label={t("pin.backspace")} onClick={backspace}>
           <DeleteIcon className="size-6" />
         </Button>
       </div>

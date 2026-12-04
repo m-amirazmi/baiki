@@ -1,5 +1,6 @@
 import type { RepairStatus, SaleStatus } from "@baiki/shared";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { Badge } from "./ui/badge";
 
 export type AnyStatus = RepairStatus | SaleStatus;
@@ -17,16 +18,17 @@ const statusClass: Record<AnyStatus, string> = {
 
 export interface StatusBadgeProps {
   status: AnyStatus;
-  /** i18n override, e.g. `{ READY: t("status.ready") }`. Falls back to the enum value. */
+  /** Optional label override per status. Defaults to the translated `status.*` key. */
   labels?: Partial<Record<AnyStatus, string>>;
   className?: string;
 }
 
 /** Semantic indicator for repair stages and sale statuses. */
 export function StatusBadge({ status, labels, className }: StatusBadgeProps) {
+  const { t } = useT();
   return (
     <Badge variant="outline" className={cn(statusClass[status], className)}>
-      {labels?.[status] ?? status.replaceAll("_", " ")}
+      {labels?.[status] ?? t(`status.${status}`)}
     </Badge>
   );
 }

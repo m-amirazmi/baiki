@@ -4,6 +4,7 @@ export { fieldVariants } from "./lib/field";
 
 // providers & hooks
 export { ThemeProvider, useTheme, type ThemeSetting, type ResolvedTheme, type ThemeProviderProps } from "./providers/theme-provider";
+export { I18nProvider, useT, type I18nContextValue, type I18nProviderProps } from "./providers/i18n-provider";
 export { useOnlineStatus } from "./hooks/use-online-status";
 export { useMediaQuery, useIsPhone } from "./hooks/use-media-query";
 export { useBarcodeScanner, type UseBarcodeScannerOptions } from "./hooks/use-barcode-scanner";
@@ -42,6 +43,7 @@ export * from "./components/empty-state";
 export * from "./components/selectable-tile";
 export * from "./components/stepper-tabs";
 export * from "./components/segmented-toggle";
+export * from "./components/locale-toggle";
 export * from "./components/status-chip";
 export * from "./components/connection-indicator";
 export * from "./components/brand-logo";

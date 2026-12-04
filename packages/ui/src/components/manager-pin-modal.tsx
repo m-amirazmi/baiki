@@ -2,6 +2,7 @@ import { useState } from "react";
 import { WifiOffIcon } from "lucide-react";
 import { useOnlineStatus } from "../hooks/use-online-status";
 import { useIsPhone } from "../hooks/use-media-query";
+import { useT } from "../providers/i18n-provider";
 import { PinPad } from "./pin-pad";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -27,10 +28,13 @@ export function ManagerPinModal({
   onOpenChange,
   onSubmit,
   lockedUntil,
-  title = "Manager approval",
-  description = "Enter a manager or owner PIN to approve this action.",
-  offlineMessage = "Manager approval needs a network connection.",
+  title,
+  description,
+  offlineMessage,
 }: ManagerPinModalProps) {
+  const { t } = useT();
+  const heading = title ?? t("pin.managerTitle");
+  const subheading = description ?? t("pin.managerDescription");
   const online = useOnlineStatus();
   const isPhone = useIsPhone();
   const [error, setError] = useState<string>();
@@ -43,7 +47,7 @@ export function ManagerPinModal({
       await onSubmit(pin);
       onOpenChange(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "PIN rejected");
+      setError(cause instanceof Error ? cause.message : t("pin.rejected"));
     } finally {
       setBusy(false);
     }
@@ -54,7 +58,7 @@ export function ManagerPinModal({
   ) : (
     <div role="alert" className="flex flex-col items-center gap-3 border border-dashed p-8 text-center text-muted-foreground">
       <WifiOffIcon className="size-8" />
-      <p className="text-sm">{offlineMessage}</p>
+      <p className="text-sm">{offlineMessage ?? t("pin.managerOffline")}</p>
     </div>
   );
 
@@ -63,8 +67,8 @@ export function ManagerPinModal({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="full" className="justify-center">
           <SheetHeader>
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
+            <SheetTitle>{heading}</SheetTitle>
+            <SheetDescription>{subheading}</SheetDescription>
           </SheetHeader>
           {body}
         </SheetContent>
@@ -75,8 +79,8 @@ export function ManagerPinModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>{heading}</DialogTitle>
+          <DialogDescription>{subheading}</DialogDescription>
         </DialogHeader>
         {body}
       </DialogContent>

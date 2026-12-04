@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { CheckIcon } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 
 export interface StepperStep {
   key: string;
@@ -17,13 +18,14 @@ export interface StepperTabsProps {
 
 /** Numbered step boxes: current (accent), complete (check), upcoming (muted). */
 export function StepperTabs({ steps, current, onStepClick, className }: StepperTabsProps) {
+  const { t } = useT();
   const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     listRef.current?.children[current]?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [current]);
 
   return (
-    <ol ref={listRef} className={cn("flex gap-2 overflow-x-auto", className)} aria-label={`Step ${current + 1} of ${steps.length}`}>
+    <ol ref={listRef} className={cn("flex gap-2 overflow-x-auto", className)} aria-label={t("nav.stepOf", { current: current + 1, total: steps.length })}>
       {steps.map((step, index) => {
         const complete = index < current;
         const isCurrent = index === current;

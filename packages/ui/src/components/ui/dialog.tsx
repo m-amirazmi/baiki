@@ -2,6 +2,7 @@ import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { XIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useT } from "../../providers/i18n-provider";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -25,6 +26,7 @@ export function DialogContent({
   children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const { t } = useT();
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -38,7 +40,7 @@ export function DialogContent({
       >
         {children}
         <DialogPrimitive.Close
-          aria-label="Close"
+          aria-label={t("common.close")}
           className="absolute top-2 right-2 inline-flex size-(--control-h) items-center justify-center outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60"
         >
           <XIcon className="size-5" />

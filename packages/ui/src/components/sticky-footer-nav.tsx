@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { Button } from "./ui/button";
 
 export interface StickyFooterNavProps {
@@ -17,12 +18,13 @@ export interface StickyFooterNavProps {
 export function StickyFooterNav({
   onPrevious,
   onNext,
-  previousLabel = "Previous",
-  nextLabel = "Continue",
+  previousLabel,
+  nextLabel,
   previousDisabled,
   nextDisabled,
   className,
 }: StickyFooterNavProps) {
+  const { t } = useT();
   return (
     <nav
       className={cn(
@@ -38,10 +40,10 @@ export function StickyFooterNav({
         className="max-sm:flex-1"
       >
         <ArrowLeftIcon />
-        {previousLabel}
+        {previousLabel ?? t("common.previous")}
       </Button>
       <Button type="button" onClick={onNext} disabled={nextDisabled || !onNext} className="max-sm:flex-1">
-        {nextLabel}
+        {nextLabel ?? t("common.continue")}
         <ArrowRightIcon />
       </Button>
     </nav>

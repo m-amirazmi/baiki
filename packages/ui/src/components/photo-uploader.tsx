@@ -3,6 +3,7 @@ import { CameraIcon, Loader2Icon } from "lucide-react";
 import type { AttachmentStage } from "@baiki/shared";
 import { useOnlineStatus } from "../hooks/use-online-status";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -27,10 +28,11 @@ export function PhotoUploader({
   stage,
   onUpload,
   onUploaded,
-  label = "Take photo",
-  offlineMessage = "Photo upload needs a network connection.",
+  label,
+  offlineMessage,
   className,
 }: PhotoUploaderProps) {
+  const { t } = useT();
   const online = useOnlineStatus();
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export function PhotoUploader({
       setState({ kind: "DONE" });
       onUploaded?.(objectKey, stage);
     } catch (error) {
-      setState({ kind: "ERROR", message: error instanceof Error ? error.message : "Upload failed" });
+      setState({ kind: "ERROR", message: error instanceof Error ? error.message : t("photo.failed") });
     }
   };
 
@@ -59,12 +61,12 @@ export function PhotoUploader({
       <div className="flex items-center gap-3">
         <Button type="button" variant="outline" disabled={!online || state.kind === "UPLOADING"} onClick={() => inputRef.current?.click()}>
           {state.kind === "UPLOADING" ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
-          {label}
+          {label ?? t("photo.take")}
         </Button>
-        <Badge variant="outline">{stage.replaceAll("_", " ")}</Badge>
+        <Badge variant="outline">{t(`stage.${stage}`)}</Badge>
       </div>
       {preview ? <img src={preview} alt={stage} className="max-h-48 w-fit border object-contain" /> : null}
-      {!online ? <p className="text-sm text-muted-foreground">{offlineMessage}</p> : null}
+      {!online ? <p className="text-sm text-muted-foreground">{offlineMessage ?? t("photo.offline")}</p> : null}
       {state.kind === "ERROR" ? (
         <p role="alert" className="text-sm text-destructive">
           {state.message}

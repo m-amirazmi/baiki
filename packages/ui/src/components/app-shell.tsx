@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronsLeftIcon, ChevronsRightIcon, MenuIcon } from "lucide-react";
 import { useIsPhone, useMediaQuery } from "../hooks/use-media-query";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { SidebarNav, type NavGroup, type NavLinkRenderer } from "./sidebar-nav";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
@@ -16,11 +17,8 @@ export interface AppShellProps {
   headerRight?: ReactNode;
   /** Sidebar footer: EN/MS + DARK/LIGHT toggles. Receives `{ rail }` when a function. */
   sidebarFooter?: ReactNode | ((ctx: { rail: boolean }) => ReactNode);
-  labels?: { collapse: string; expand: string; menu: string };
   children: ReactNode;
 }
-
-const defaultLabels = { collapse: "Collapse menu", expand: "Expand menu", menu: "Menu" };
 
 /**
  * 4px yellow top bar, header, and a sidebar that is full (>= 1280px),
@@ -33,9 +31,9 @@ export function AppShell({
   headerLeft,
   headerRight,
   sidebarFooter,
-  labels = defaultLabels,
   children,
 }: AppShellProps) {
+  const { t } = useT();
   const isPhone = useIsPhone();
   const isDesktop = useMediaQuery("(min-width: 1280px)");
   const [collapsed, setCollapsed] = useState(false);
@@ -61,12 +59,12 @@ export function AppShell({
           type="button"
           variant="ghost"
           size={inRail ? "icon" : "default"}
-          aria-label={collapsed ? labels.expand : labels.collapse}
+          aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
           onClick={() => setCollapsed((value) => !value)}
           className="justify-start text-sidebar-foreground hover:bg-sidebar-accent"
         >
           {collapsed ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}
-          {inRail ? null : labels.collapse}
+          {inRail ? null : t("nav.collapse")}
         </Button>
       ) : null}
     </div>
@@ -78,8 +76,8 @@ export function AppShell({
         {isPhone ? (
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 bg-sidebar p-0 text-sidebar-foreground">
-              <SheetTitle className="sr-only">{labels.menu}</SheetTitle>
-              <SheetDescription className="sr-only">{labels.menu}</SheetDescription>
+              <SheetTitle className="sr-only">{t("nav.menu")}</SheetTitle>
+              <SheetDescription className="sr-only">{t("nav.menu")}</SheetDescription>
               {sidebar(false)}
             </SheetContent>
           </Sheet>
@@ -90,7 +88,7 @@ export function AppShell({
           <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b bg-card px-4">
             <div className="flex min-w-0 items-center gap-3">
               {isPhone ? (
-                <Button type="button" variant="ghost" size="icon" aria-label={labels.menu} onClick={() => setDrawerOpen(true)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("nav.menu")} onClick={() => setDrawerOpen(true)}>
                   <MenuIcon />
                 </Button>
               ) : null}

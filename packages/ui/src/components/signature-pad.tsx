@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { EraserIcon } from "lucide-react";
 import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
 import { Button } from "./ui/button";
 
 export interface SignaturePadProps {
@@ -18,7 +19,8 @@ type Point = { x: number; y: number };
 const PAPER = "#ffffff";
 const INK = "#000000";
 
-export function SignaturePad({ onChange, clearLabel = "Clear", ariaLabel = "Signature", className }: SignaturePadProps) {
+export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: SignaturePadProps) {
+  const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Point[][]>([]);
   const drawing = useRef(false);
@@ -119,7 +121,7 @@ export function SignaturePad({ onChange, clearLabel = "Clear", ariaLabel = "Sign
     <div className={cn("flex flex-col gap-2", className)}>
       <canvas
         ref={canvasRef}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? t("signature.label")}
         data-signed={signed ? "true" : "false"}
         className="h-48 w-full touch-none border border-input"
         onPointerDown={start}
@@ -129,7 +131,7 @@ export function SignaturePad({ onChange, clearLabel = "Clear", ariaLabel = "Sign
       />
       <Button type="button" variant="outline" onClick={clear} disabled={!signed} className="self-end">
         <EraserIcon />
-        {clearLabel}
+        {clearLabel ?? t("signature.clear")}
       </Button>
     </div>
   );

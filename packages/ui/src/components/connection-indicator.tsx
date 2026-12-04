@@ -1,25 +1,23 @@
 import { useOnlineStatus } from "../hooks/use-online-status";
+import { useT } from "../providers/i18n-provider";
 import { StatusChip } from "./status-chip";
 
 export interface ConnectionIndicatorProps {
   /** Pending outbox mutations; shows `SYNCING n` when online with a backlog. */
   pendingCount?: number;
-  labels?: { online: string; offline: string; syncing: string };
   className?: string;
 }
 
-const defaultLabels = { online: "ONLINE", offline: "OFFLINE", syncing: "SYNCING" };
-
 export function ConnectionIndicator({
   pendingCount = 0,
-  labels = defaultLabels,
   className,
 }: ConnectionIndicatorProps) {
+  const { t } = useT();
   const online = useOnlineStatus();
   if (!online) {
     return (
       <StatusChip tone="error" className={className}>
-        {labels.offline}
+        {t("connection.offline")}
         {pendingCount > 0 ? ` ${pendingCount}` : ""}
       </StatusChip>
     );
@@ -27,13 +25,13 @@ export function ConnectionIndicator({
   if (pendingCount > 0) {
     return (
       <StatusChip tone="attention" className={className}>
-        {labels.syncing} {pendingCount}
+        {t("connection.syncing")} {pendingCount}
       </StatusChip>
     );
   }
   return (
     <StatusChip tone="ok" className={className}>
-      {labels.online}
+      {t("connection.online")}
     </StatusChip>
   );
 }
