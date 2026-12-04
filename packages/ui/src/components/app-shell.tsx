@@ -47,7 +47,10 @@ export function AppShell({
       <div className={cn("flex h-(--control-h) items-center px-2 font-extrabold uppercase tracking-tight", inRail && "justify-center px-0")}>
         {brand}
       </div>
-      <SidebarNav groups={nav} rail={inRail} renderLink={renderLink} className="flex-1 overflow-y-auto" />
+      {/* On phones the drawer closes as soon as a nav item is chosen. */}
+      <div className="flex min-h-0 flex-1 flex-col" onClick={() => (isPhone ? setDrawerOpen(false) : undefined)}>
+        <SidebarNav groups={nav} rail={inRail} renderLink={renderLink} className="flex-1 overflow-y-auto" />
+      </div>
       {sidebarFooter ? (
         <div className="flex flex-col gap-2">
           {typeof sidebarFooter === "function" ? sidebarFooter({ rail: inRail }) : sidebarFooter}
