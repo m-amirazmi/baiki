@@ -51,27 +51,43 @@ export const repairListQuerySchema = paginationQuerySchema.extend({
 });
 export type RepairListQuery = z.infer<typeof repairListQuerySchema>;
 
-export const repairStatusUpdateSchema = z.object({
-  status: repairStatusSchema,
-  note: nullableTrimmed.optional(),
-  diagnosticNotes: nullableTrimmed.optional(),
-});
+export const REPAIR_TOKEN_REGEX = /^[A-Za-z0-9_-]{32}$/;
+export const trackingTokenParamsSchema = z.object({ trackingToken: z.string().regex(REPAIR_TOKEN_REGEX) });
+export const repairLineParamsSchema = z.object({ id: uuidSchema, lineId: uuidSchema });
+
+/** `undefined` = unchanged, `null` = clear. */
+export const repairStatusUpdateSchema = z
+  .object({
+    status: repairStatusSchema.optional(),
+    note: nullableTrimmed.pipe(z.string().max(500).nullable()).optional(),
+    diagnosticNotes: nullableTrimmed.pipe(z.string().max(5000).nullable()).optional(),
+  })
+  .refine((v) => v.status !== undefined || v.diagnosticNotes !== undefined, {
+    message: "status or diagnosticNotes is required",
+  });
 export type RepairStatusUpdateInput = z.infer<typeof repairStatusUpdateSchema>;
 
-export const addRepairItemSchema = z.object({ itemId: uuidSchema, quantity: qtySchema });
+export const addRepairItemSchema = z.object({ itemId: uuidSchema, quantity: qtySchema.max(99) });
 export type AddRepairItemInput = z.infer<typeof addRepairItemSchema>;
 
 export const addAttachmentSchema = z.object({
   stage: attachmentStageSchema,
-  objectKey: z.string().min(1),
-  caption: nullableTrimmed.optional(),
+  objectKey: z.string().regex(/^repairs\/[A-Za-z0-9._-]+$/, "Invalid repairs/ object key"),
+  caption: nullableTrimmed.pipe(z.string().max(200).nullable()).optional(),
 });
 export type AddAttachmentInput = z.infer<typeof addAttachmentSchema>;
+
+export const addTechAttachmentSchema = addAttachmentSchema.extend({
+  stage: z.enum(["DIAGNOSTIC", "AFTER_REPAIR"]),
+});
+export type AddTechAttachmentInput = z.infer<typeof addTechAttachmentSchema>;
 
 /** Allow-listed public output. Never includes techToken, passcode, costPriceSen. */
 export const publicRepairSchema = z.object({
   ticketNumber: z.string(),
   outletName: z.string(),
+  outletPhone: z.string().nullable(),
+  createdAt: z.iso.datetime(),
   deviceLabel: z.string(),
   status: repairStatusSchema,
   diagnosticNotes: z.string().nullable(),
@@ -90,6 +106,7 @@ export const publicRepairSchema = z.object({
     z.object({
       stage: attachmentStageSchema,
       objectKey: z.string(),
+      url: z.string(),
       caption: z.string().nullable(),
       createdAt: z.iso.datetime(),
     }),
@@ -178,6 +195,7 @@ export const repairDetailSchema = repairListItemSchema.extend({
       id: uuidSchema,
       stage: attachmentStageSchema,
       objectKey: z.string(),
+      url: z.string(),
       caption: z.string().nullable(),
       createdAt: z.iso.datetime(),
     }),
