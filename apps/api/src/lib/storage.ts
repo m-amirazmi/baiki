@@ -1,4 +1,4 @@
-import { CreateBucketCommand, HeadBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { CreateBucketCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "./env";
 import { buildPublicUrl } from "./object-key";
@@ -35,4 +35,12 @@ export async function presignUpload(objectKey: string, contentType: string) {
     { expiresIn: PRESIGN_EXPIRES_SECONDS },
   );
   return { uploadUrl, objectKey, publicUrl: buildPublicUrl(env.S3_ENDPOINT, env.S3_BUCKET, objectKey) };
+}
+
+const DOWNLOAD_EXPIRES_SECONDS = 900;
+
+export function presignDownload(objectKey: string): Promise<string> {
+  return getSignedUrl(s3, new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: objectKey }), {
+    expiresIn: DOWNLOAD_EXPIRES_SECONDS,
+  });
 }

@@ -31,4 +31,5 @@ export const cookieSecrets: string[] = env.COOKIE_SECRET_PREVIOUS
   ? [env.COOKIE_SECRET, env.COOKIE_SECRET_PREVIOUS]
   : [env.COOKIE_SECRET];
 export const counterOrigins = [env.COUNTER_ORIGIN];
+export const trackerOrigins = [env.TRACKER_ORIGIN];
 export const adminOrigins = [env.ADMIN_ORIGIN];

@@ -3,6 +3,10 @@ import { cookieSecrets, isProd } from "./env";
 
 export const TERMINAL_COOKIE = "baiki_terminal_outlet";
 export const STAFF_COOKIE = "baiki_staff_session";
+export const TECH_COOKIE = "baiki_tech_session";
+export const TECH_MAX_AGE = 28_800;
+export const TECH_COOKIE_BASE = "/api/public/tech-tickets";
+export const techCookiePath = (token: string) => `${TECH_COOKIE_BASE}/${token}`;
 export const TERMINAL_MAX_AGE = 31_536_000;
 export const STAFF_MAX_AGE = 43_200;
 
@@ -15,6 +19,24 @@ export const counterCookieConfig = {
   secure: isProd,
   path: "/api",
 };
+
+/** Tech cookies are scoped per ticket token via `path` at set time; the base path is only a default. */
+export const techCookieConfig = {
+  secrets: cookieSecrets,
+  sign: [TECH_COOKIE],
+  httpOnly: true,
+  sameSite: "strict" as const,
+  secure: isProd,
+  path: TECH_COOKIE_BASE,
+};
+
+export const techPayloadSchema = z.object({
+  v: z.literal(1),
+  ticketId: z.uuid(),
+  staffId: z.uuid(),
+  issuedAt: z.iso.datetime(),
+});
+export type TechPayload = z.infer<typeof techPayloadSchema>;
 
 export const terminalPayloadSchema = z.object({
   v: z.literal(1),
@@ -39,6 +61,6 @@ export function readCookie<T>(schema: z.ZodType<T>, raw: unknown): T | null {
   return result.success ? result.data : null;
 }
 
-export function clearCookieHeader(name: string): string {
-  return `${name}=; Path=/api; Max-Age=0; HttpOnly; SameSite=Lax${isProd ? "; Secure" : ""}`;
+export function clearCookieHeader(name: string, path = "/api", sameSite: "Lax" | "Strict" = "Lax"): string {
+  return `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=${sameSite}${isProd ? "; Secure" : ""}`;
 }
