@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, like, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import {
   customers,
@@ -18,6 +18,7 @@ import {
 } from "@baiki/shared";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { HttpError } from "../../lib/errors";
+import { monthPrefix, nextSequenceNumber } from "../../lib/sequence";
 import { escapeLike } from "../inventory/search";
 import { toDetail, toListItem } from "./mapper";
 import { loadParts } from "./parts";
@@ -31,23 +32,10 @@ export interface RepairActor {
 const randomToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
 
 /** `R-YYMM-` prefix (UTC). */
-export function ticketPrefix(now: Date = new Date()): string {
-  const yy = String(now.getUTCFullYear() % 100).padStart(2, "0");
-  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return `R-${yy}${mm}-`;
-}
+export const ticketPrefix = (now: Date = new Date()): string => monthPrefix("R", now);
 
-async function nextTicketNumber(tx: DbTx): Promise<string> {
-  const prefix = ticketPrefix();
-  // Serialise number allocation per month; released on commit.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prefix}))`);
-  const [row] = await tx
-    .select({ max: sql<string | null>`max(${repairTickets.ticketNumber})` })
-    .from(repairTickets)
-    .where(like(repairTickets.ticketNumber, `${prefix}%`));
-  const last = row?.max ? Number.parseInt(row.max.slice(prefix.length), 10) : 0;
-  return `${prefix}${String(last + 1).padStart(4, "0")}`;
-}
+const nextTicketNumber = (tx: DbTx): Promise<string> =>
+  nextSequenceNumber(tx, repairTickets.ticketNumber, repairTickets, ticketPrefix());
 
 export async function lookupCustomer(phone: string): Promise<CustomerDto | null> {
   const [c] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
