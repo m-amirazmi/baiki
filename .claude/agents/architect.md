@@ -20,7 +20,7 @@ You are the principal backend and systems architect for `baiki`, a single-tenant
 
 - **Taxonomy vs. Catalog:** `categories`, `category_scopes`, `brands`, and `models` hold device classification only (zero stock or price). `catalog_items`, `outlet_stock`, `serialized_units`, and `stock_movements` hold priced, stock-tracked parts, accessories, and IMEI/serial devices.
 - **Atomic Stock & Money Mutations:** Every `STOCK_IN`, `SALE`, `REPAIR_PART`, `TRANSFER`, and `ADJUSTMENT` must run inside a single `db.transaction(...)` through `applyStockMovement(tx, ...)` updating `outlet_stock` (and `serialized_units.status` when serialized) while inserting an immutable `stock_movements` audit record. Never permit negative `outlet_stock` without an explicit owner-level override.
-- **Dual-Layer Branch & Staff Auth:** Terminals bind per branch via Better Auth (`owner`, `outlet_manager`, `technician`, `frontdesk`), while floor operators switch shifts via 4-digit Argon2id PIN (`users.pinHash`). Every mutation records both `outletId` and `staffId`.
+- **Dual-Layer Branch & Staff Auth:** Terminals bind per branch via Better Auth (`OWNER`, `OUTLET_MANAGER`, `TECHNICIAN`, `FRONTDESK`), while floor operators switch shifts via 4-digit Argon2id PIN (`users.pinHash`). Every mutation records both `outletId` and `staffId`.
 - **Frozen Legal Snapshots:** Repair intake copies `shop_settings.tncContent` into `repair_tickets.tncSnapshot` with `customerSignature` and `signedAt`.
 - **Data Types:** Store MYR amounts as integer `sen` (e.g., `15000` = RM 150.00), primary keys via `Bun.randomUUIDv7()`, and timestamps as UTC `timestamptz`.
 

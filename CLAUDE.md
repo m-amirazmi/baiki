@@ -39,7 +39,7 @@ The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) conta
      - Generate all primary keys via **`Bun.randomUUIDv7()`** (time-sortable UUIDv7).
      - Store all timestamps as UTC `timestamp(..., { withTimezone: true })`.
      - Freeze `unit_price_sen` onto `sale_items` and `repair_ticket_items`, and freeze `shop_settings.tnc_content` onto `repair_tickets.tnc_snapshot` alongside `customer_signature` and `signed_at` at intake.
-  5. **Dual-Layer Branch & Staff Auth (Argon2id PIN):** Terminals bind to a branch via Better Auth (`owner`, `outlet_manager`, `technician`, `frontdesk`), while floor operators switch shifts in `<2s` via a 4-digit **Argon2id** PIN (`Bun.password.hash(pin)`). Every mutation records both `outletId` and `staffId`.
+  5. **Dual-Layer Branch & Staff Auth (Argon2id PIN):** Terminals bind to a branch via Better Auth (`OWNER`, `OUTLET_MANAGER`, `TECHNICIAN`, `FRONTDESK`), while floor operators switch shifts in `<2s` via a 4-digit **Argon2id** PIN (`Bun.password.hash(pin)`). Every mutation records both `outletId` and `staffId`.
   6. **End-to-End Type Safety (`zod/v4` + Eden Treaty):** Validate all inputs/outputs with `zod/v4` in `packages/shared`. `apps/api` exports `export type App = typeof app` with zero `any` leaks, consumed via `packages/api-client` (`@elysiajs/eden`).
   7. **Strict UI Styling Exclusion (Headless/Unstyled First):** Build unstyled semantic HTML and functional state/hooks in `packages/ui` and `apps/*`. Do **not** add custom color palettes, Tailwind theme tokens, decorative CSS, or layout styling—visual styles will be supplied separately per screen.
   8. **Modular Frontend Architecture & Strict TS:**
@@ -48,6 +48,7 @@ The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) conta
      - In TanStack Router (`src/routes/*.tsx`), export **only** `Route`; place page/layout components in `src/pages/` and `src/components/`.
      - Zero Next.js imports (`next/link`, `next/navigation`, `next/image`, `"use client"`).
   9. **No WhatsApp Business API / Job Queues in V1:** Customers scan an 80mm receipt QR (`/r/$trackingToken`) with zero login. Counter handoff uses a manual `wa.me` deep link + QR code modal pointing to `/t/$techToken`.
+  10. **UPPER_SNAKE_CASE Enums (No Exceptions):** Every enum value — roles, statuses, types, scopes, stages, payment methods, currencies, reference types — is an `UPPER_SNAKE_CASE` string literal, in `packages/shared/src/enums.ts`, Postgres `pgEnum`s, seeds, tests, raw SQL, and API payloads. Example: `export const USER_ROLES = ["OWNER", "OUTLET_MANAGER", "FRONTDESK", "TECHNICIAN"] as const;`. Never hard-code a lowercase enum value; import from `@baiki/shared`. Changing enum values requires a Drizzle migration (`ALTER TYPE ... RENAME VALUE`).
 
 ---
 
@@ -130,7 +131,7 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
    - `shop_settings`: `id`, `shopName` (`"AfixGadget"`), `ssmNumber`, `phone`, `email`, `receiptHeader`, `receiptFooter`, `tncContent` (text), `currency` (`"MYR"`), `updatedAt`.
    - `outlets`: `id`, `code` (unique, e.g. `"KT-HQ"`, `"DGN"`, `"KMM"`, `"BSU"`), `name`, `address`, `phone`, `isActive` (boolean), `createdAt`.
 2. **`auth.ts` (4 tables — Better Auth + Staff PIN fields):**
-   - `users`: `id`, `name`, `email` (unique), `emailVerified`, `image`, `role` (`"owner" | "outlet_manager" | "frontdesk" | "technician"`), `pinHash` (nullable text, Argon2id), `phone` (WhatsApp number, e.g. `"60123456789"`), `outletId` (FK `outlets.id`, nullable for owner), `status` (`"ACTIVE" | "INACTIVE"`), `createdAt`, `updatedAt`.
+   - `users`: `id`, `name`, `email` (unique), `emailVerified`, `image`, `role` (`"OWNER" | "OUTLET_MANAGER" | "FRONTDESK" | "TECHNICIAN"`), `pinHash` (nullable text, Argon2id), `phone` (WhatsApp number, e.g. `"60123456789"`), `outletId` (FK `outlets.id`, nullable for owner), `status` (`"ACTIVE" | "INACTIVE"`), `createdAt`, `updatedAt`.
    - `sessions`: `id`, `expiresAt`, `token` (unique), `ipAddress`, `userAgent`, `userId` (FK `users.id`), `createdAt`, `updatedAt`.
    - `accounts`: `id`, `accountId`, `providerId`, `userId` (FK `users.id`), `accessToken`, `refreshToken`, `idToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt`, `scope`, `password`, `createdAt`, `updatedAt`.
    - `verifications`: `id`, `identifier`, `value`, `expiresAt`, `createdAt`, `updatedAt`.
@@ -167,7 +168,7 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
   - **Done Criteria:** `docker compose up -d` starts Postgres, Adminer, and RustFS; `bun run dev` starts all 4 apps concurrently and `bun run typecheck` passes with zero errors.
 - **Phase 0B — Full 21-Table Drizzle Schema, Migration & Idempotent Seed (`packages/db`):**
   - `builder` implements `packages/db/drizzle.config.ts` (reading `../../.env`), `packages/db/src/index.ts` (`postgres` client + `db` + `DbTx` type), all 6 schema files + `relations.ts` + `schema/index.ts`, and `packages/shared/src/schemas/*.ts` (`zod/v4` contracts).
-  - `schema-test-runner` runs `bunx drizzle-kit generate`, `bunx drizzle-kit migrate`, and builds/executes idempotent `packages/db/src/seed.ts` (`bun run db:seed`) seeding `shop_settings`, **4 Terengganu branches** (`KT-HQ` Kuala Terengganu HQ, `DGN` Dungun, `KMM` Kemaman, `BSU` Besut), 1 `owner` (`owner@afixgadget.my` / `Owner1234!`, PIN `1111`), 1 `outlet_manager` (PIN `2222`), 1 `frontdesk` at `KT-HQ` (PIN `3333`), 1 `technician` at `KT-HQ` with WhatsApp phone (`PIN 4444`), starter taxonomy, and sample catalog items + stock.
+  - `schema-test-runner` runs `bunx drizzle-kit generate`, `bunx drizzle-kit migrate`, and builds/executes idempotent `packages/db/src/seed.ts` (`bun run db:seed`) seeding `shop_settings`, **4 Terengganu branches** (`KT-HQ` Kuala Terengganu HQ, `DGN` Dungun, `KMM` Kemaman, `BSU` Besut), 1 `OWNER` (`owner@afixgadget.my` / `Owner1234!`, PIN `1111`), 1 `OUTLET_MANAGER` (PIN `2222`), 1 `FRONTDESK` at `KT-HQ` (PIN `3333`), 1 `TECHNICIAN` at `KT-HQ` with WhatsApp phone (`PIN 4444`), starter taxonomy, and sample catalog items + stock.
   - **Done Criteria:** `drizzle-kit migrate` creates all 21 tables; running `bun run db:seed` twice succeeds idempotently.
 - **Phase 0C — Vertical Slice Verification:**
   - `builder` implements `apps/api/src/modules/shop/` (`GET /api/outlets`) and renders live outlets in `apps/counter` via `@baiki/api-client` + `useQuery`.
@@ -182,14 +183,14 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
   - Mount `/api/auth/*` on `apps/api/src/index.ts` with credentialed CORS (`credentials: true`) for `:14100`, `:14200`, and `:14300`.
   - **Done Criteria:** Owner email/password sign-in returns session cookie; PIN verification locks out for 60s after 5 bad attempts.
 - **Phase 1B — Terminal Binding, Shift PIN Switch & Staff CRUD (`apps/api/src/modules/auth/`):**
-  - `POST /api/auth/terminal/bind`: Verifies `owner` credentials and sets long-lived `HttpOnly` cookie `baiki_terminal_outlet` (`outletId`).
-  - `POST /api/auth/pin/unlock`: Requires valid `baiki_terminal_outlet`, verifies 4-digit PIN against active staff in that outlet (or `owner`), sets `HttpOnly` cookie `baiki_staff_session` (`staffId`, `outletId`), and returns active staff profile.
+  - `POST /api/auth/terminal/bind`: Verifies `OWNER` credentials and sets long-lived `HttpOnly` cookie `baiki_terminal_outlet` (`outletId`).
+  - `POST /api/auth/pin/unlock`: Requires valid `baiki_terminal_outlet`, verifies 4-digit PIN against active staff in that outlet (or `OWNER`), sets `HttpOnly` cookie `baiki_staff_session` (`staffId`, `outletId`), and returns active staff profile.
   - `POST /api/auth/pin/lock` & `GET /api/auth/me`: Clears staff cookie (preserving terminal binding) and returns current terminal + active staff state.
   - `/api/staff` CRUD (`GET`, `POST`, `PATCH /:id`, `PATCH /:id/pin`): Owner/manager endpoints to manage staff, outlet assignments, WhatsApp phone numbers, and Argon2id 4-digit PINs.
-  - **Done Criteria:** Counter terminal remains bound to `KT-HQ` across lock/unlock cycles while swapping between `frontdesk` (`3333`) and `technician` (`4444`).
+  - **Done Criteria:** Counter terminal remains bound to `KT-HQ` across lock/unlock cycles while swapping between `FRONTDESK` (`3333`) and `TECHNICIAN` (`4444`).
 - **Phase 1C — Elysia RBAC Macros & Manager PIN Override (`apps/api/src/middleware/guards.ts`):**
-  - Implement reusable Elysia `.macro()` guards: `counterAuth` (resolves `outletId` + active `staff` from cookies), `adminAuth` (resolves Better Auth session for `owner` or `outlet_manager`), and `requireRole([...roles])`.
-  - Implement `verifyManagerPin(outletId, pin)` returning approving `managerId` (`owner` or `outlet_manager` for that outlet) or throwing HTTP `403`.
+  - Implement reusable Elysia `.macro()` guards: `counterAuth` (resolves `outletId` + active `staff` from cookies), `adminAuth` (resolves Better Auth session for `OWNER` or `OUTLET_MANAGER`), and `requireRole([...roles])`.
+  - Implement `verifyManagerPin(outletId, pin)` returning approving `managerId` (`OWNER` or `OUTLET_MANAGER` for that outlet) or throwing HTTP `403`.
   - `builder` writes `bun:test` tests for PIN rate limiting and RBAC guards; `schema-test-runner` runs `bun test` and `bun run typecheck`.
   - **Done Criteria:** Unauthorized role calls return `403`; valid manager PIN returns `approvingStaff.id`; all auth tests pass.
 
