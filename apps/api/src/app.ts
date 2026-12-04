@@ -11,6 +11,7 @@ import { storageRoutes } from "./modules/storage/routes";
 import { inventoryRoutes } from "./modules/inventory/routes";
 import { repairPublicRoutes } from "./modules/repair/public-routes";
 import { repairRoutes } from "./modules/repair/routes";
+import { salesRoutes } from "./modules/sales/routes";
 import { shopRoutes } from "./modules/shop/routes";
 import { taxonomyRoutes } from "./modules/taxonomy/routes";
 
@@ -49,6 +50,7 @@ export const app = new Elysia()
       .use(inventoryRoutes)
       .use(repairRoutes)
       .use(repairPublicRoutes)
+      .use(salesRoutes)
       .use(staffRoutes)
       .use(storageRoutes)
       .use(taxonomyRoutes),
