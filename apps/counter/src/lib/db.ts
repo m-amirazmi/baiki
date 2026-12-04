@@ -45,6 +45,8 @@ export interface OutboxEntry {
   payload: IntakePayload;
   /** True when the tracking token changed after a receipt may already have been printed. */
   reprintRequired: boolean;
+  /** Times the tracking token was regenerated after a collision. Absent on older rows; read as 0. */
+  tokenRegenerations?: number;
   receipt: IntakeReceiptSnapshot;
   /** Provisional local number until the server assigns R-YYMM-XXXX. */
   provisionalNumber: string;

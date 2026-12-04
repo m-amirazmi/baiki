@@ -1,6 +1,7 @@
 import { api } from "./api";
 import { ApiRequestError, unwrap } from "./api-error";
-import { generateRepairToken, TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
+import { generateRepairToken } from "@baiki/shared";
+import { classifyReplayError, needsReprint } from "./outbox-policy";
 import { counterDb, type IntakePayload, type IntakeReceiptSnapshot, type OutboxEntry } from "./db";
 
 let processing = false;
@@ -39,11 +40,6 @@ export async function retryEntry(clientMutationId: string): Promise<void> {
   await counterDb.outbox.update(clientMutationId, { status: "QUEUED", error: null });
 }
 
-/** Failures that mean "try again later" (offline, locked shift, rate limit, server down), not "bad data". */
-function isTransient(error: ApiRequestError): boolean {
-  return error.network || error.status === 401 || error.status === 429 || error.status >= 500;
-}
-
 async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
   const id = entry.clientMutationId;
   await counterDb.outbox.update(id, { status: "SYNCING", attempts: entry.attempts + 1, error: null });
@@ -52,7 +48,7 @@ async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
     await counterDb.outbox.update(id, {
       status: "SYNCED",
       error: null,
-      reprintRequired: entry.reprintRequired || repair.trackingToken !== entry.payload.trackingToken,
+      reprintRequired: needsReprint(entry, repair.trackingToken),
       result: {
         repairId: repair.id,
         ticketNumber: repair.ticketNumber,
@@ -63,13 +59,15 @@ async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
     return "DONE";
   } catch (cause) {
     const error = cause instanceof ApiRequestError ? cause : new ApiRequestError({ status: 0, code: "UNKNOWN", message: String(cause) });
-    if (error.status === 409 && error.code === TRACKING_TOKEN_CONFLICT && !entry.reprintRequired) {
-      // Astronomically unlikely collision: new token, keep clientMutationId, retry once. The printed QR is now stale.
+    const decision = classifyReplayError(entry, error);
+    if (decision === "REGENERATE") {
+      // Collision: new token, keep clientMutationId, retry. The printed QR is now stale.
       const payload = { ...entry.payload, trackingToken: generateRepairToken() };
-      await counterDb.outbox.update(id, { payload, reprintRequired: true });
-      return replay({ ...entry, payload, reprintRequired: true, attempts: entry.attempts + 1 });
+      const tokenRegenerations = (entry.tokenRegenerations ?? 0) + 1;
+      await counterDb.outbox.update(id, { payload, reprintRequired: true, tokenRegenerations });
+      return replay({ ...entry, payload, reprintRequired: true, tokenRegenerations, attempts: entry.attempts + 1 });
     }
-    if (isTransient(error)) {
+    if (decision === "RETRY_LATER") {
       await counterDb.outbox.update(id, { status: "QUEUED", error: error.message });
       return "STOP";
     }

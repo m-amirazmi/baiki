@@ -8,6 +8,7 @@
     "build": "tsr generate && tsc -b && vite build",
     "typecheck": "tsr generate && tsc -b",
     "lint": "oxlint -c ../../.oxlintrc.json src",
+    "test": "bun test",
     "preview": "vite preview"
   },
   "dependencies": {
