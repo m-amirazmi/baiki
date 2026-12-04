@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last verified: 2026-12-05 against commit `a9f6cd9`.
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `22c9c14`. Phases 0 to 4 (backend, shared contracts, Eden types) are complete. Phase 5 (frontend) has not started. Commits are local and not pushed.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -86,13 +86,38 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Phase 4 - Repair Workbench, History & Unified POS
 
-- [ ] **4A** Customer upsert, repair intake & searchable history
-  - `modules/repair/` is an empty directory.
-- [ ] **4B** Counter & tech workbench (`/t/$techToken`) + public tracker (`/r/$trackingToken`)
-  - Tracker has scaffold routes and pages only (`0A`). Requires `architect` first.
-- [ ] **4C** Unified POS checkout, sales history & manager-PIN voids
-  - `modules/sales/` is an empty directory. Requires `architect` first.
-  - Constraint carried from 3B: lock `sales` and `repair_tickets` headers before the `catalog_items` lock. Call `verifyManagerPin` before `db.transaction`.
+- [x] **4A** Customer upsert, repair intake & searchable history. `413a3c6`, `ebff2e5`, `6502658`
+  - Shared: `packages/shared/src/schemas/repair.ts` (lookup, list and detail schemas, `413a3c6`).
+  - `modules/repair/{service.ts,routes.ts,mapper.ts}` (`ebff2e5`): `GET /api/customers/lookup`, `POST /api/repairs`, `GET /api/repairs`, `GET /api/repairs/:id`.
+  - Tests: `modules/repair/repair-intake.test.ts` (`6502658`) covers intake, idempotency and history queries.
+  - Verification (reported by caller, not re-run here): `typecheck` and `lint` pass, `bun test` 162 pass / 0 fail, `drizzle-kit generate` reports no schema changes.
+  - Commits are local only and not pushed to origin.
+- [x] **4B** Counter & tech workbench (`/t/$techToken`) + public tracker (`/r/$trackingToken`). `c985680`, `fba6f1b`, `4c98142`, `82b8dbd`, `35185f6`
+  - Shared: repair workbench and tech tracker schemas (`c985680`).
+  - Tech session: cookie `baiki_tech_session`, path-scoped per token, `SameSite=Strict`, 8h (`fba6f1b`). IP rate limit and presigned GET URLs for repair photos (`fba6f1b`).
+  - Counter workbench: status, items and photos under `/api/repairs/:id/*` (`4c98142`).
+  - Public: `GET /api/public/repairs/:trackingToken` (safe fields only). Tech: `POST /api/public/tech-tickets/:techToken/unlock` and workbench routes (`82b8dbd`).
+  - Tests: workbench, public tracker and tech unlock flows (`35185f6`).
+  - Decisions:
+    - Serialized PART items are unsupported on repairs in V1 (400 `SERIALIZED_PART_UNSUPPORTED`).
+    - RETAIL items are rejected on repairs.
+    - Item prices are frozen from the catalog at add time.
+    - Items are locked once a ticket is `READY`.
+  - Verification (reported by caller, not re-run here): `typecheck` 8/8, `lint` 0 warnings, `drizzle-kit generate` reports no schema changes, `db:seed` idempotent, `bun test` 181 pass / 0 fail (25 files).
+  - Commits are local only and not pushed to origin.
+- [x] **4C** Unified POS checkout, sales history & manager-PIN voids. `d762d15`, `b61cbd9`, `0955791`, `d1086aa`, `22c9c14`
+  - Shared: sales checkout, void and history schemas and DTOs (`d762d15`, tests in `b61cbd9`).
+  - `lib/sequence.ts` (`0955791`): numeric max plus advisory lock for `R-` and `S-` numbers. Fixes a text-compare numbering bug.
+  - `modules/sales/`: `checkout-lines.ts`, `checkout.service.ts`, `void.service.ts`, `query.service.ts`, `mapper.ts`, `routes.ts` (`d1086aa`).
+  - Routes: `POST /api/sales` (201 on create, 200 on `clientMutationId` replay), `GET /api/sales`, `GET /api/sales/:id`, `POST /api/sales/:id/void`.
+  - Lock order: `repair_tickets`, then `catalog_items`, then `outlet_stock`, then `serialized_units`.
+  - Manager PIN is verified before the transaction opens.
+  - Stock: checkout uses `SALE` movements. Void restocks via `ADJUSTMENT` / `SALE_VOID` and reopens settled tickets to `READY`.
+  - Serialized lines that fail are skipped fail-fast (409 on conflict).
+  - V1 limits: `SPLIT` has no per-method breakdown. `PART` items are not sellable at POS.
+  - Tests: checkout concurrency, voids and history flows (`22c9c14`).
+  - Verification (run by `schema-test-runner`): `drizzle-kit generate` reports no changes, `migrate` OK, `db:seed` run twice idempotent, `typecheck` 8/8, `lint` 0 warnings, `bun test` 222 pass / 0 fail (30 files).
+  - Not verified: live `curl` of the sales routes.
 
 ## Phase 5 - UI Primitives & Frontend Apps
 
@@ -109,5 +134,5 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**4A - Customer upsert, repair intake & searchable history** (`modules/repair/`).
-Direct implementation, no `architect`: `builder`, `schema-test-runner`, `git-committer`, then `progress-tracker`. Run `/clear` after the sub-phase.
+**5A-Pre - Unstyled atomic primitives in `packages/ui`.**
+Direct implementation (no `architect`): `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
