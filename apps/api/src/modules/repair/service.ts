@@ -10,7 +10,9 @@ import {
   users,
 } from "@baiki/db/schema";
 import {
+  generateRepairToken,
   normalizeMyPhone,
+  TRACKING_TOKEN_CONFLICT,
   type CounterTechnicianDto,
   type CreateRepairInput,
   type CustomerDto,
@@ -30,8 +32,6 @@ export interface RepairActor {
   role: string;
   outletId: string;
 }
-
-const randomToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
 
 /** `R-YYMM-` prefix (UTC). */
 export const ticketPrefix = (now: Date = new Date()): string => monthPrefix("R", now);
@@ -121,8 +121,8 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
       reportedIssue: input.reportedIssue,
       estimatedCostSen: input.estimatedCostSen,
       depositPaidSen: input.depositPaidSen,
-      trackingToken: randomToken(),
-      techToken: randomToken(),
+      trackingToken: input.trackingToken ?? generateRepairToken(),
+      techToken: generateRepairToken(),
       intakeById: actor.staffId,
       customerSignature: input.customerSignature,
       signedAt: new Date(input.signedAt),
@@ -155,10 +155,17 @@ export async function createRepair(actor: RepairActor, input: CreateRepairInput)
     const id = await db.transaction((tx) => insertRepair(tx, actor, input));
     return { repair: await getRepairDetail(id, actor), created: true };
   } catch (err) {
-    // Concurrent replay of the same clientMutationId lost the race on the unique index.
-    if (input.clientMutationId && isUniqueViolation(err, "repair_tickets_client_mutation_id_unique")) {
-      const prior = await findByMutationId(input.clientMutationId, actor);
-      if (prior) return { repair: prior, created: false };
+    const mutationRace = isUniqueViolation(err, "repair_tickets_client_mutation_id_unique");
+    const tokenRace = isUniqueViolation(err, "repair_tickets_tracking_token_unique");
+    if (mutationRace || tokenRace) {
+      // A concurrent replay of the same clientMutationId won the race: return its ticket.
+      if (input.clientMutationId) {
+        const prior = await findByMutationId(input.clientMutationId, actor);
+        if (prior) return { repair: prior, created: false };
+      }
+      if (tokenRace && input.trackingToken) {
+        throw new HttpError(409, TRACKING_TOKEN_CONFLICT, "Tracking token already in use");
+      }
     }
     throw err;
   }

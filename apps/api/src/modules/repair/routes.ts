@@ -63,7 +63,7 @@ export const repairRoutes = new Elysia({ name: "repair-routes", cookie: counterC
       counterAuth: true,
       body: createRepairSchema,
       response: { 200: repairDetailSchema, 201: repairDetailSchema, 400: err, 401: err, 403: err, 409: err },
-      detail: { tags, summary: "Repair intake (idempotent via clientMutationId)" },
+      detail: { tags, summary: "Repair intake (idempotent via clientMutationId; optional client trackingToken, 409 TRACKING_TOKEN_CONFLICT on collision)" },
     },
   )
   .get("/repairs", async (ctx) => listRepairs(toActor(ctx), ctx.query), {

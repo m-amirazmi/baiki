@@ -82,4 +82,14 @@ describe("public tracker", () => {
     expect((await getPublic("short")).status).toBe(400);
     expect((await getPublic("A".repeat(32))).status).toBe(404);
   });
+
+  test("unknown well-formed tokens return an identical, uncacheable 404", async () => {
+    const a = await getPublic("A".repeat(32));
+    const b = await getPublic("B".repeat(32));
+    const expected = { error: { code: "REPAIR_NOT_FOUND", message: "Repair ticket not found" } };
+    expect(await a.json()).toEqual(expected);
+    expect(await b.json()).toEqual(expected);
+    expect(a.headers.get("cache-control")).toBe("no-store");
+    expect((await getPublic("short")).status).toBe(400);
+  });
 });
