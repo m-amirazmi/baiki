@@ -5,6 +5,7 @@ import {
   isoDateTimeSchema,
   myPhoneSchema,
   nullableTrimmed,
+  paginatedSchema,
   paginationQuerySchema,
   qtySchema,
   senSchema,
@@ -36,7 +37,10 @@ export const createRepairSchema = z.object({
     .regex(/^data:image\/png;base64,/, "Signature must be a PNG data URL")
     .max(SIGNATURE_MAX_CHARS),
   signedAt: isoDateTimeSchema,
-  intakePhotoKeys: z.array(z.string().min(1)).optional(),
+  intakePhotoKeys: z
+    .array(z.string().regex(/^repairs\/[^\s]+$/, "Photo key must be under repairs/"))
+    .max(10)
+    .optional(),
 });
 export type CreateRepairInput = z.infer<typeof createRepairSchema>;
 
@@ -105,3 +109,88 @@ export const publicRepairSchema = z.object({
   }),
 });
 export type PublicRepair = z.infer<typeof publicRepairSchema>;
+
+export const customerLookupQuerySchema = z.object({ phone: myPhoneSchema });
+export type CustomerLookupQuery = z.infer<typeof customerLookupQuerySchema>;
+
+export const customerSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  phone: z.string(),
+  email: z.string().nullable(),
+  notes: z.string().nullable(),
+});
+export type CustomerDto = z.infer<typeof customerSchema>;
+
+export const customerLookupResultSchema = z.object({ customer: customerSchema.nullable() });
+export type CustomerLookupResult = z.infer<typeof customerLookupResultSchema>;
+
+export const repairListItemSchema = z.object({
+  id: uuidSchema,
+  ticketNumber: z.string(),
+  outletId: uuidSchema,
+  outletName: z.string(),
+  customerId: uuidSchema,
+  customerName: z.string(),
+  customerPhone: z.string(),
+  deviceLabel: z.string(),
+  imeiOrSerial: z.string().nullable(),
+  status: repairStatusSchema,
+  estimatedCostSen: senSchema,
+  finalTotalSen: senSchema,
+  depositPaidSen: senSchema,
+  trackingToken: z.string(),
+  techToken: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type RepairListItem = z.infer<typeof repairListItemSchema>;
+export const repairsPageSchema = paginatedSchema(repairListItemSchema);
+export type RepairsPage = z.infer<typeof repairsPageSchema>;
+
+/** Staff-facing detail (counter). Includes passcode/tokens/signature; never exposed publicly. */
+export const repairDetailSchema = repairListItemSchema.extend({
+  brandId: uuidSchema.nullable(),
+  modelId: uuidSchema.nullable(),
+  passcode: z.string().nullable(),
+  reportedIssue: z.string(),
+  diagnosticNotes: z.string().nullable(),
+  assignedTechId: uuidSchema.nullable(),
+  intakeById: uuidSchema,
+  customerSignature: z.string(),
+  signedAt: z.iso.datetime(),
+  tncSnapshot: z.string(),
+  saleId: uuidSchema.nullable(),
+  clientMutationId: z.string().nullable(),
+  items: z.array(
+    z.object({
+      id: uuidSchema,
+      itemId: uuidSchema,
+      description: z.string(),
+      itemType: z.enum(REPAIR_LINE_TYPES),
+      quantity: qtySchema,
+      unitPriceSen: senSchema,
+      lineTotalSen: senSchema,
+    }),
+  ),
+  attachments: z.array(
+    z.object({
+      id: uuidSchema,
+      stage: attachmentStageSchema,
+      objectKey: z.string(),
+      caption: z.string().nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+  statusLogs: z.array(
+    z.object({
+      id: uuidSchema,
+      fromStatus: repairStatusSchema.nullable(),
+      toStatus: repairStatusSchema,
+      note: z.string().nullable(),
+      changedById: uuidSchema.nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type RepairDetail = z.infer<typeof repairDetailSchema>;
