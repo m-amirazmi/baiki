@@ -10,6 +10,28 @@ import type {
 type Ticket = typeof repairTickets.$inferSelect;
 type Customer = typeof customers.$inferSelect;
 
+type ItemRow = typeof repairTicketItems.$inferSelect;
+type AttachmentRow = typeof repairAttachments.$inferSelect;
+
+export const toItem = (i: ItemRow) => ({
+  id: i.id,
+  itemId: i.itemId,
+  description: i.description,
+  itemType: i.itemType,
+  quantity: i.quantity,
+  unitPriceSen: i.unitPriceSen,
+  lineTotalSen: i.lineTotalSen,
+});
+
+export const toAttachment = (a: AttachmentRow, urls: Map<string, string>) => ({
+  id: a.id,
+  stage: a.stage,
+  objectKey: a.objectKey,
+  url: urls.get(a.objectKey) ?? "",
+  caption: a.caption,
+  createdAt: a.createdAt.toISOString(),
+});
+
 export function toListItem(t: Ticket, c: Customer, outletName: string): RepairListItem {
   return {
     id: t.id,
@@ -39,6 +61,7 @@ export function toDetail(
   items: (typeof repairTicketItems.$inferSelect)[],
   attachments: (typeof repairAttachments.$inferSelect)[],
   logs: (typeof repairStatusLogs.$inferSelect)[],
+  urls: Map<string, string>,
 ): RepairDetail {
   return {
     ...toListItem(t, c, outletName),
@@ -54,22 +77,8 @@ export function toDetail(
     tncSnapshot: t.tncSnapshot,
     saleId: t.saleId,
     clientMutationId: t.clientMutationId,
-    items: items.map((i) => ({
-      id: i.id,
-      itemId: i.itemId,
-      description: i.description,
-      itemType: i.itemType,
-      quantity: i.quantity,
-      unitPriceSen: i.unitPriceSen,
-      lineTotalSen: i.lineTotalSen,
-    })),
-    attachments: attachments.map((a) => ({
-      id: a.id,
-      stage: a.stage,
-      objectKey: a.objectKey,
-      caption: a.caption,
-      createdAt: a.createdAt.toISOString(),
-    })),
+    items: items.map(toItem),
+    attachments: attachments.map((a) => toAttachment(a, urls)),
     statusLogs: logs.map((l) => ({
       id: l.id,
       fromStatus: l.fromStatus,

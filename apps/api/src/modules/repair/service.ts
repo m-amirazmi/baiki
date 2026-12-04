@@ -1,11 +1,10 @@
-import { and, asc, count, desc, eq, ilike, like, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, like, or, sql, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import {
   customers,
   outlets,
   repairAttachments,
   repairStatusLogs,
-  repairTicketItems,
   repairTickets,
   shopSettings,
 } from "@baiki/db/schema";
@@ -21,6 +20,7 @@ import { isUniqueViolation } from "../../lib/db-errors";
 import { HttpError } from "../../lib/errors";
 import { escapeLike } from "../inventory/search";
 import { toDetail, toListItem } from "./mapper";
+import { loadParts } from "./parts";
 
 export interface RepairActor {
   staffId: string;
@@ -67,12 +67,8 @@ export async function getRepairDetail(id: string, actor: RepairActor): Promise<R
   if (!row || (actor.role !== "OWNER" && row.t.outletId !== actor.outletId)) {
     throw new HttpError(404, "REPAIR_NOT_FOUND", "Repair ticket not found");
   }
-  const [items, attachments, logs] = await Promise.all([
-    db.select().from(repairTicketItems).where(eq(repairTicketItems.ticketId, id)).orderBy(asc(repairTicketItems.createdAt)),
-    db.select().from(repairAttachments).where(eq(repairAttachments.ticketId, id)).orderBy(asc(repairAttachments.createdAt)),
-    db.select().from(repairStatusLogs).where(eq(repairStatusLogs.ticketId, id)).orderBy(asc(repairStatusLogs.createdAt), asc(repairStatusLogs.id)),
-  ]);
-  return toDetail(row.t, row.c, row.outletName, items, attachments, logs);
+  const { items, attachments, logs, urls } = await loadParts(id);
+  return toDetail(row.t, row.c, row.outletName, items, attachments, logs, urls);
 }
 
 export interface CreateResult {
