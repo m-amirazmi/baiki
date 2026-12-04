@@ -3,20 +3,32 @@ import { z } from "zod/v4";
 import {
   apiErrorSchema,
   createCatalogItemSchema,
+  adjustResultSchema,
+  adjustSchema,
   idParamsSchema,
   inventoryItemSchema,
   inventoryItemsQuerySchema,
+  movementsPageSchema,
+  movementsQuerySchema,
+  stockInResultSchema,
+  stockInSchema,
+  stockMatrixQuerySchema,
+  stockMatrixSchema,
+  transferResultSchema,
+  transferSchema,
   updateCatalogItemSchema,
 } from "@baiki/shared";
 import { counterCookieConfig } from "../../lib/cookies";
 import { env } from "../../lib/env";
 import { guards, resolveAdmin, resolveCounter } from "../../middleware/guards";
 import { createItem, listItems, updateItem } from "./service";
+import { adjust, getStockMatrix, listMovements, stockIn, transfer } from "./stock.service";
 
 const tags = ["Inventory"];
 const err = apiErrorSchema;
 const adminAuth = ["OWNER", "OUTLET_MANAGER"] as const;
 const writeErrors = { 400: err, 401: err, 403: err, 404: err, 409: err } as const;
+const adjustErrors = { ...writeErrors, 429: err } as const;
 
 interface CookieJar {
   [name: string]: { value?: unknown } | undefined;
@@ -51,4 +63,41 @@ export const inventoryRoutes = new Elysia({ prefix: "/inventory", name: "invento
     body: updateCatalogItemSchema,
     response: { 200: inventoryItemSchema, ...writeErrors },
     detail: { tags, summary: "Update catalog item" },
+  })
+  .get(
+    "/stock",
+    async ({ query, cookie, request }) => {
+      if (request.headers.get("origin") === env.ADMIN_ORIGIN) await resolveAdmin(request, true);
+      else await resolveCounter(cookie as CookieJar, request, true);
+      return getStockMatrix(query);
+    },
+    {
+      query: stockMatrixQuerySchema,
+      response: { 200: stockMatrixSchema, 400: err, 401: err, 403: err },
+      detail: { tags, summary: "Cross-branch stock matrix across all active outlets" },
+    },
+  )
+  .post("/stock-in", async ({ body, actor, status }) => status(201, await stockIn(actor, body)), {
+    adminAuth,
+    body: stockInSchema,
+    response: { 201: stockInResultSchema, ...writeErrors },
+    detail: { tags, summary: "Add stock (and optional IMEIs) at an outlet" },
+  })
+  .post("/transfer", async ({ body, actor, status }) => status(201, await transfer(actor, body)), {
+    adminAuth,
+    body: transferSchema,
+    response: { 201: transferResultSchema, ...writeErrors },
+    detail: { tags, summary: "Atomic inter-branch stock transfer" },
+  })
+  .post("/adjust", async ({ body, actor, status }) => status(201, await adjust(actor, body)), {
+    adminAuth,
+    body: adjustSchema,
+    response: { 201: adjustResultSchema, ...adjustErrors },
+    detail: { tags, summary: "Manual stock adjustment (manager PIN + reason)" },
+  })
+  .get("/movements", async ({ query }) => listMovements(query), {
+    adminAuth,
+    query: movementsQuerySchema,
+    response: { 200: movementsPageSchema, 400: err, 401: err, 403: err },
+    detail: { tags, summary: "Stock movement ledger" },
   });
