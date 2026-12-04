@@ -39,3 +39,7 @@ yarn-error.log*
 
 # TypeScript
 *.tsbuildinfo
+
+# Playwright output (scripts/visual-check.ts, scripts/e2e.ts)
+scripts/.out/
+test-results/

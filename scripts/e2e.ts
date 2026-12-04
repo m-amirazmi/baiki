@@ -1,0 +1,252 @@
+/**
+ * End-to-end check for apps/counter (Playwright, headless Chromium). Run: `bun run test:e2e`.
+ *
+ * Prereqs: Postgres + seeded DB (`bun run db:seed`), API on :14000 and counter on :14200.
+ *   Dev servers:   `bun run dev`  (service worker is NOT registered by vite dev, so the SW check is skipped with a warning)
+ *   Full incl. SW: `bun run --filter @baiki/counter build && bun run --filter @baiki/counter preview` (serves :14200)
+ *                  then `E2E_REQUIRE_SW=1 bun run test:e2e` to make the SW check mandatory.
+ * Env: COUNTER_URL, API_URL, E2E_OUT (default scripts/.out, gitignored).
+ *
+ * Flow: bind -> PIN 3333 -> 6-step intake -> 80mm receipt (pdf + screenshot + QR) -> history -> detail drawer
+ * -> wa.me handoff -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> PWA checks -> visual check.
+ * Creates tickets named E2E-<run>; they stay in the DB.
+ */
+import { chromium, expect, type Page } from "@playwright/test";
+import { mkdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { API, BASE, DEFAULT_OUT, VIEWPORTS, bindTerminal, fieldSurfaces, measureControls, newContext, unlockWithPin, type ControlIssue } from "./lib/browser";
+import { reportVisual, runVisualCheck } from "./visual-check";
+
+const OUT = process.env.E2E_OUT ?? DEFAULT_OUT;
+const RUN = Date.now().toString().slice(-8);
+const TECH_PHONE = "60123456789";
+const failures: string[] = [];
+const issues: ControlIssue[] = [];
+const surfaceProblems: string[] = [];
+
+async function step<T>(name: string, page: Page | null, fn: () => Promise<T>): Promise<T> {
+  try {
+    const value = await fn();
+    console.log(`  PASS ${name}`);
+    return value;
+  } catch (error) {
+    console.log(`  FAIL ${name}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+    failures.push(name);
+    if (page) await page.screenshot({ path: join(OUT, `fail-${name.replaceAll(/\W+/g, "-")}.png`) }).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function audit(page: Page, where: string) {
+  issues.push(...(await measureControls(page, where)));
+  const surfaces = await fieldSurfaces(page);
+  if (surfaces.length > 1) surfaceProblems.push(`${where}: ${surfaces.join(" | ")}`);
+}
+
+const next = (page: Page) => page.getByRole("button", { name: /Continue/ }).click();
+
+async function fillIntake(page: Page, phone: string, name: string, device: string) {
+  await page.getByRole("radio", { name: /Smartphones/ }).click();
+  await audit(page, "intake step 1");
+  await next(page);
+  await page.getByRole("radio", { name: /Apple/ }).click();
+  await page.getByRole("radio", { name: device, exact: true }).click();
+  await next(page);
+  await page.getByLabel("Reported issue").fill(`E2E-${RUN} cracked screen`);
+  await audit(page, "intake step 3");
+  await next(page);
+  await page.getByLabel("WhatsApp phone").fill(phone);
+  await page.getByLabel("Customer name").fill(name);
+  await audit(page, "intake step 4");
+  await next(page);
+  await page.getByRole("radio", { name: /KT Technician/ }).click();
+  await page.getByLabel("Customer has read and accepts the terms").click();
+  const canvas = page.getByLabel("Signature", { exact: true });
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("signature canvas not visible");
+  await page.mouse.move(box.x + 30, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 100, { steps: 8 });
+  await page.mouse.move(box.x + 200, box.y + 50, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByAltText("Customer signature")).toBeVisible();
+  await next(page);
+  await expect(page.getByText(`E2E-${RUN} cracked screen`).first()).toBeVisible();
+  await page.getByRole("button", { name: /Create ticket/ }).click();
+  await expect(page.getByRole("heading", { name: "Ticket created" })).toBeVisible();
+}
+
+async function apiGet<T>(page: Page, path: string): Promise<T> {
+  return page.evaluate(async ([url]) => {
+    const res = await fetch(url as string, { credentials: "include" });
+    if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+    return res.json();
+  }, [`${API}${path}`]) as Promise<T>;
+}
+
+async function checkPwa(page: Page) {
+  const manifestHref = await page.locator('link[rel="manifest"]').first().getAttribute("href", { timeout: 2000 }).catch(() => null);
+  if (!manifestHref) {
+    if (process.env.E2E_REQUIRE_SW) throw new Error("no <link rel=manifest> (run against `vite preview`)");
+    console.log("  WARN manifest checks skipped: dev server does not inject the manifest (use vite preview + E2E_REQUIRE_SW=1)");
+    // Icons and head links are still verifiable on any server.
+    for (const icon of ["pwa-192.png", "pwa-512.png", "pwa-maskable-512.png", "apple-touch-icon.png", "favicon-64.png"]) {
+      expect((await page.request.get(`${BASE}/${icon}`)).status(), icon).toBe(200);
+    }
+    return;
+  }
+  const manifest = (await (await page.request.get(new URL(manifestHref, BASE).href)).json()) as {
+    icons: { src: string; sizes: string; type: string; purpose?: string }[];
+    display: string;
+  };
+  expect(manifest.display).toBe("standalone");
+  const sizes = manifest.icons.map((i) => i.sizes);
+  expect(sizes).toContain("192x192");
+  expect(sizes).toContain("512x512");
+  expect(manifest.icons.some((i) => i.purpose === "maskable")).toBe(true);
+  for (const icon of manifest.icons) {
+    const res = await page.request.get(new URL(icon.src, BASE).href);
+    expect(res.status(), icon.src).toBe(200);
+    expect(res.headers()["content-type"]).toContain("image/png");
+  }
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon-64.png");
+}
+
+async function checkServiceWorker(page: Page): Promise<"registered" | "skipped"> {
+  const sw = await page.request.get(`${BASE}/sw.js`);
+  const isJs = sw.ok() && (sw.headers()["content-type"] ?? "").includes("javascript");
+  if (!isJs) {
+    if (process.env.E2E_REQUIRE_SW) throw new Error("no service worker served at /sw.js (run against `vite preview`)");
+    console.log("  WARN service worker skipped: dev server does not serve /sw.js (use vite preview + E2E_REQUIRE_SW=1)");
+    return "skipped";
+  }
+  await page.reload();
+  const active = await page.evaluate(async () => {
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 15_000)),
+    ]);
+    return Boolean(reg?.active);
+  });
+  expect(active).toBe(true);
+  return "registered";
+}
+
+async function main() {
+  await mkdir(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  const context = await newContext(browser, "dark", VIEWPORTS[2]);
+  const page = await context.newPage();
+  const consoleErrors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+  const phone = `01${RUN}`;
+  const customer = `E2E Customer ${RUN}`;
+  let ticketNumber = "";
+
+  try {
+    console.log(`E2E against ${BASE} (api ${API})`);
+    await step("bind terminal", page, async () => {
+      await bindTerminal(page, `E2E-${RUN}`);
+      await expect(page.getByText(/Enter your 4-digit PIN/i)).toBeVisible();
+    });
+    await step("PIN unlock (3333)", page, async () => {
+      await unlockWithPin(page, "3333");
+    });
+    await step("intake 6 steps + create ticket", page, async () => {
+      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await fillIntake(page, phone, customer, "iPhone 14");
+      await audit(page, "intake receipt");
+    });
+    await step("80mm receipt: synced, QR, pdf, screenshot", page, async () => {
+      await expect(page.getByText("SYNCED", { exact: true })).toBeVisible({ timeout: 20_000 });
+      const receipt = page.locator('[data-print="receipt-80mm"]');
+      await expect(receipt.locator("svg")).toHaveCount(1);
+      const text = (await receipt.innerText()).trim();
+      ticketNumber = /R-\d{4}-\d{4}/.exec(text)?.[0] ?? "";
+      if (!ticketNumber) throw new Error("synced receipt has no R-YYMM-XXXX number");
+      await receipt.screenshot({ path: join(OUT, "receipt-80mm.png") });
+      await page.pdf({ path: join(OUT, "receipt-80mm.pdf"), width: "80mm", printBackground: true });
+      const size = (await stat(join(OUT, "receipt-80mm.pdf"))).size;
+      if (size < 1000) throw new Error(`receipt pdf too small (${size} bytes)`);
+    });
+    await step("repair history + detail drawer", page, async () => {
+      await page.getByRole("link", { name: /Repair History/ }).first().click();
+      await page.getByLabel("Search repairs").fill(ticketNumber);
+      const row = page.getByRole("row", { name: new RegExp(ticketNumber) });
+      await expect(row).toBeVisible();
+      await audit(page, "repairs");
+      await row.click();
+      await expect(page.getByRole("dialog").getByText(customer.replace(/^/, ""), { exact: false })).toBeVisible();
+    });
+    await step("WhatsApp handoff link contains /t/<techToken>", page, async () => {
+      const list = await apiGet<{ items: { id: string; ticketNumber: string }[] }>(page, `/api/repairs?search=${ticketNumber}`);
+      const id = list.items.find((i) => i.ticketNumber === ticketNumber)?.id;
+      if (!id) throw new Error("ticket not found via API");
+      const { techToken } = await apiGet<{ techToken: string }>(page, `/api/repairs/${id}`);
+      await page.getByRole("dialog").getByRole("button", { name: /Technician handoff/ }).click();
+      const href = await page.getByRole("link", { name: /Open WhatsApp/ }).getAttribute("href");
+      if (!href) throw new Error("no wa.me link");
+      expect(href).toMatch(new RegExp(`^https://wa\\.me/${TECH_PHONE}\\?text=`));
+      const text = decodeURIComponent(href.split("?text=")[1] ?? "");
+      expect(text).toContain(`/t/${techToken}`);
+    });
+    await step("returning customer lookup autofills name", page, async () => {
+      for (let i = 0; i < 3 && (await page.getByRole("dialog").count()) > 0; i++) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+      }
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await page.getByRole("radio", { name: /Smartphones/ }).click();
+      await next(page);
+      await page.getByRole("radio", { name: /Apple/ }).click();
+      await page.getByRole("radio", { name: "iPhone 14", exact: true }).click();
+      await next(page);
+      await page.getByLabel("Reported issue").fill("lookup");
+      await next(page);
+      await page.getByLabel("WhatsApp phone").fill(phone);
+      await expect(page.getByLabel("Customer name")).toHaveValue(customer, { timeout: 10_000 });
+      await page.getByRole("link", { name: /Repair History/ }).first().click();
+    });
+    await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {
+      await page.getByRole("link", { name: /Repair Intake/ }).first().click();
+      await context.setOffline(true);
+      await expect(page.getByText(/^OFFLINE/).first()).toBeVisible();
+      await fillIntake(page, `01${RUN.split("").reverse().join("")}`, `E2E Offline ${RUN}`, "iPhone 15 Pro");
+      await expect(page.getByText("QUEUED", { exact: true })).toBeVisible();
+      await expect(page.getByText("PENDING SYNC")).toBeVisible();
+      await page.screenshot({ path: join(OUT, "offline-queued.png") });
+    });
+    await step("reconnect replays outbox -> SYNCED", page, async () => {
+      await context.setOffline(false);
+      await expect(page.getByText("SYNCED", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText("PENDING SYNC")).toHaveCount(0);
+    });
+    await step("PWA manifest + icons", page, () => checkPwa(page));
+    await step("service worker registers", page, async () => void (await checkServiceWorker(page)));
+  } catch {
+    // step() already recorded the failure; fall through to the summary.
+  }
+  await context.close();
+
+  let visualOk = false;
+  if (failures.length === 0) {
+    console.log("\nVisual check (dark/light x 390/820/1440)");
+    visualOk = reportVisual(await runVisualCheck(browser, OUT));
+  }
+  await browser.close();
+
+  console.log("\nE2E flow control audit (48px / one field surface)");
+  console.log(`  controls off 48px: ${issues.length}, multi-surface screens: ${surfaceProblems.length}`);
+  for (const i of issues) console.log(`  ${i.where} <${i.tag}> "${i.text}" = ${i.height}px`);
+  for (const s of surfaceProblems) console.log(`  ${s}`);
+  console.log(`Console errors during flow: ${[...new Set(consoleErrors)].length}`);
+  for (const e of [...new Set(consoleErrors)].slice(0, 10)) console.log(`  ${e}`);
+  console.log(`Output: ${OUT}`);
+  const ok = failures.length === 0 && visualOk && issues.length === 0 && surfaceProblems.length === 0;
+  console.log(ok ? "\nE2E PASSED" : `\nE2E FAILED${failures.length ? ` (steps: ${failures.join(", ")})` : ""}`);
+  process.exit(ok ? 0 : 1);
+}
+
+await main();

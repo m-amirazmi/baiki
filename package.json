@@ -7,6 +7,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:e2e": "bun scripts/e2e.ts",
+    "visual-check": "bun scripts/visual-check.ts",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
     "db:generate": "bun --filter @baiki/db db:generate",
     "db:migrate": "bun --filter @baiki/db db:migrate",
@@ -14,6 +16,7 @@
     "db:studio": "bun --filter @baiki/db db:studio"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/bun": "^1.4.5",
     "oxlint": "^1.96.0",
     "prettier": "3.10.2",
