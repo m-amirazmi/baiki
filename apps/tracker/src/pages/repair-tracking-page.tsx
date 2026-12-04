@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { REPAIR_TOKEN_REGEX } from "@baiki/shared";
@@ -6,17 +7,20 @@ import { fetchPublicRepair } from "../lib/api";
 
 const route = getRouteApi("/r/$trackingToken");
 const POLL_MS = 15_000;
+const POLL_WINDOW_MS = 10 * 60_000;
 
 export function RepairTrackingPage() {
   const { t } = useT();
   const { trackingToken } = route.useParams();
+  const [startedAt] = useState(() => Date.now());
   const valid = REPAIR_TOKEN_REGEX.test(trackingToken);
   const query = useQuery({
     queryKey: ["public-repair", trackingToken],
     queryFn: () => fetchPublicRepair(trackingToken),
     enabled: valid,
     retry: false,
-    refetchInterval: (q) => (q.state.data?.kind === "SYNCING" ? POLL_MS : false),
+    refetchInterval: (q) =>
+      q.state.data?.kind === "SYNCING" && q.state.dataUpdatedAt - startedAt < POLL_WINDOW_MS ? POLL_MS : false,
   });
 
   return (
@@ -30,6 +34,7 @@ export function RepairTrackingPage() {
         error={query.isError}
         data={query.data}
         refetching={query.isFetching}
+        stale={query.data?.kind === "SYNCING" && query.dataUpdatedAt - startedAt >= POLL_WINDOW_MS}
         checkedAt={query.dataUpdatedAt}
         onRetry={() => void query.refetch()}
       />
@@ -43,11 +48,12 @@ interface TrackingBodyProps {
   error: boolean;
   data: Awaited<ReturnType<typeof fetchPublicRepair>> | undefined;
   refetching: boolean;
+  stale: boolean;
   checkedAt: number;
   onRetry: () => void;
 }
 
-function TrackingBody({ valid, loading, error, data, refetching, checkedAt, onRetry }: TrackingBodyProps) {
+function TrackingBody({ valid, loading, error, data, refetching, stale, checkedAt, onRetry }: TrackingBodyProps) {
   const { t } = useT();
   if (!valid) {
     return (
@@ -73,6 +79,7 @@ function TrackingBody({ valid, loading, error, data, refetching, checkedAt, onRe
       <div data-testid="tracking-syncing" className="flex flex-col gap-3">
         <h2 className="text-lg font-bold">{t("track.syncingTitle")}</h2>
         <EmptyState>{t("track.syncingBody")}</EmptyState>
+        {stale ? <p className="text-sm font-bold">{t("track.syncingStale")}</p> : null}
         <p className="text-sm text-muted-foreground">
           {t("track.lastChecked", { time: new Date(checkedAt).toLocaleTimeString() })}
         </p>

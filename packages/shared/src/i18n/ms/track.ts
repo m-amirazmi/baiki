@@ -6,6 +6,7 @@ export const msTrack: Record<keyof typeof enTrack, string> = {
   "track.loading": "Memuatkan pembaikan anda…",
   "track.syncingTitle": "Tiket sedang disegerakkan",
   "track.syncingBody": "Tiket anda masih disegerakkan dari kedai. Sila semak semula sebentar lagi.",
+  "track.syncingStale": "Masih tidak muncul? Sila hubungi cawangan dengan resit anda.",
   "track.checkAgain": "Semak semula",
   "track.invalidTitle": "Pautan penjejakan tidak sah",
   "track.invalidBody": "Pautan ini tidak sah. Sila imbas semula kod QR pada resit anda.",
