@@ -1,3 +1,4 @@
+/// <reference types="bun" />
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
@@ -15,4 +16,11 @@ const client = postgres(connectionString, {
 
 export const db = drizzle(client, { schema });
 
+export type Db = typeof db;
 export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export * as schema from "./schema";
+
+export async function closeDb(): Promise<void> {
+  await client.end();
+}
