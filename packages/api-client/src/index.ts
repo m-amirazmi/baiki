@@ -1,5 +1,5 @@
 import { treaty } from "@elysiajs/eden";
-import type { App } from "@baiki/api/src/index";
+import type { App } from "@baiki/api";
 
 export function createApiClient(baseUrl: string) {
   return treaty<App>(baseUrl, {
@@ -10,3 +10,5 @@ export function createApiClient(baseUrl: string) {
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+export type { App };
+export type { Treaty } from "@elysiajs/eden";
