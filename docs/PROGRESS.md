@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `22c9c14`. Phases 0 to 4 (backend, shared contracts, Eden types) are complete. Phase 5 (frontend) has not started. Commits are local and not pushed.
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `77c4ad5`. Phases 0 to 4 (backend, shared contracts, Eden types) and Phase 5A-Pre (design system and primitives) are complete. Commits up to `22c9c14` were local-only per the earlier update. `2f2ead3` to `77c4ad5` are reported as pushed to origin/dev; the branch shows no ahead count against `origin/dev`.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -121,11 +121,23 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Phase 5 - UI Primitives & Frontend Apps
 
-- [ ] **5A-Pre** Design system (shadcn/ui + AfixGadget theme) & atomic primitives in `packages/ui`
-  - `packages/ui/src/index.ts` is an empty `export {}`. No components yet. Tailwind, shadcn and fonts are not installed.
-  - UI decisions are locked in `docs/design-system.md`: 48px controls, a shared `bg-field` surface, square corners, `#FFD100` accent, a dark-first counter, touch-friendly and offline-first rules.
+- [x] **5A-Pre** Design system (shadcn/ui + AfixGadget theme) & atomic primitives in `packages/ui`. `2f2ead3`, `a51b621`, `a38df49`, `7280773`, `5c44829`, `b7b6c14`, `77c4ad5`
+  - Deps: Tailwind v4, shadcn, `radix-ui`, vaul, cmdk, lucide, Outfit and Fira Code fonts (`2f2ead3`).
+  - Theme tokens, `fieldVariants` and hooks (`a51b621`). Base shadcn components on the 48px control system (`a38df49`).
+  - Layout, selection and domain primitives (`7280773`). Tailwind wired into admin, counter and tracker (`5c44829`). Counter home rebuilt on `@baiki/ui` (`b7b6c14`).
+  - Oxlint: `react/only-export-components` off for `packages/ui/src/**` (`77c4ad5`).
+  - Verification (caller-reported, not re-run here): `typecheck`, `lint`, `build` pass; `bun test` 222 pass, 0 fail (30 files).
+  - Static checks clean: no raw hex or palette colours, hand-rolled controls or Next imports in `apps/*`, no `.tsx` over 200 lines.
+  - Open items:
+    - Dark/light render, 48px control height and 80mm print view not yet checked in a browser. Do this early in 5A.
+    - Legacy repo missing, so `SignaturePad` was written fresh rather than extracted.
+    - shadcn components hand-written to the new-york pattern (unified `radix-ui`, plus vaul and cmdk).
+    - Theme has no green token, so "ok" status uses `chart-3`.
+    - Receipt labels are English only.
+    - Admin and counter JS chunks about 554 kB, over Vite's 500 kB advisory. Code-splitting is a candidate.
 - [ ] **5A** Counter shell, shift lock, repair intake & history
-  - Counter has only the 0C scaffold (`counter-home.tsx`, root layout). No `CounterShell`, `PinLockOverlay`, `bind`, `intake`, or `repairs`.
+  - Counter home is rebuilt on `@baiki/ui` (`b7b6c14`). No `CounterShell`, `PinLockOverlay`, `bind`, `intake`, or `repairs` yet.
+  - No evidence yet of PWA (`vite-plugin-pwa`) or Dexie setup in `apps/counter`.
 - [ ] **5B** Counter unified POS, sales history & Dexie outbox
   - Not started.
 - [ ] **5C** Admin backoffice & tracker mobile SPA
@@ -135,5 +147,5 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5A-Pre - Design system (shadcn/ui + AfixGadget theme) & atomic primitives in `packages/ui`.** Follow `docs/design-system.md`.
+**5A - Counter shell, shift lock, repair intake & history (`apps/counter`).** Follow `docs/design-system.md` §1. First, check dark/light render, 48px controls and the 80mm print view in a browser.
 Direct implementation (no `architect`): `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
