@@ -1,3 +1,4 @@
 export * from "./enums";
 export * from "./money";
-export * from "./schemas/common";
+export * from "./phone";
+export * from "./schemas";

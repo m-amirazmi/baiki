@@ -44,3 +44,21 @@ export type SaleLineType = (typeof SALE_LINE_TYPES)[number];
 
 export const TAXONOMY_SCOPES = ["REPAIR", "POS"] as const;
 export type TaxonomyScope = (typeof TAXONOMY_SCOPES)[number];
+
+export const REPAIR_LINE_TYPES = ["PART", "SERVICE"] as const;
+export type RepairLineType = (typeof REPAIR_LINE_TYPES)[number];
+
+export const STOCK_REFERENCE_TYPES = [
+  "SEED",
+  "STOCK_IN",
+  "TRANSFER",
+  "ADJUSTMENT",
+  "SALE",
+  "SALE_VOID",
+  "REPAIR_TICKET",
+  "IMPORT",
+] as const;
+export type StockReferenceType = (typeof STOCK_REFERENCE_TYPES)[number];
+
+export const CURRENCIES = ["MYR"] as const;
+export type Currency = (typeof CURRENCIES)[number];

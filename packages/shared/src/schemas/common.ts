@@ -1,8 +1,35 @@
 import { z } from "zod/v4";
 import { SEN_MAX } from "../money";
+import { normalizeMyPhone } from "../phone";
 
 export const senSchema = z.number().int().min(0).max(SEN_MAX);
 export const signedSenSchema = z.number().int().min(-SEN_MAX).max(SEN_MAX);
 export const uuidSchema = z.uuid();
 export const pinSchema = z.string().regex(/^\d{4}$/, "PIN must be exactly 4 digits");
-export const clientMutationIdSchema = z.string().min(8).max(64).optional();
+/** Apply `.optional()` at use sites. */
+export const clientMutationIdSchema = z.string().min(8).max(64);
+
+export const myPhoneSchema = z
+  .string()
+  .transform((v) => normalizeMyPhone(v))
+  .pipe(z.string().regex(/^60\d{8,10}$/, "Invalid Malaysian phone number"));
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+
+/** Trims; empty string becomes null. */
+export const nullableTrimmed = z
+  .string()
+  .transform((v) => {
+    const t = v.trim();
+    return t === "" ? null : t;
+  })
+  .nullable();
+
+export const qtySchema = z.number().int().min(1);
+export const signedQtySchema = z.number().int().refine((n) => n !== 0, "Quantity must not be 0");
+
+export const isoDateTimeSchema = z.iso.datetime();
