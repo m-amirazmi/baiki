@@ -1,0 +1,30 @@
+import type { en } from "./en";
+import { msBind } from "./ms/bind";
+import {
+  msCommon,
+  msConnection,
+  msNav,
+  msPin,
+  msPrimitives,
+  msShell,
+  msStatus,
+} from "./ms/common";
+import { msIntake } from "./ms/intake";
+import { msReceipt } from "./ms/receipt";
+import { msPos, msRepairs } from "./ms/repairs";
+
+/** Complete by construction: a key missing from any namespace file fails typecheck here. */
+export const ms: Record<keyof typeof en, string> = {
+  ...msCommon,
+  ...msNav,
+  ...msShell,
+  ...msPin,
+  ...msConnection,
+  ...msStatus,
+  ...msPrimitives,
+  ...msReceipt,
+  ...msBind,
+  ...msIntake,
+  ...msRepairs,
+  ...msPos,
+};

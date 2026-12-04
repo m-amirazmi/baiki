@@ -65,3 +65,7 @@ export type Currency = (typeof CURRENCIES)[number];
 
 /** Placeholder email domain for floor staff without a real email. Never user-supplied. */
 export const FLOOR_EMAIL_DOMAIN = "floor.baiki.invalid";
+
+export const LOCALES = ["EN", "MS"] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = "EN";

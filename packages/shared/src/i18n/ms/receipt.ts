@@ -1,0 +1,28 @@
+import type { enReceipt } from "../en/receipt";
+
+export const msReceipt: Record<keyof typeof enReceipt, string> = {
+  "receipt.pendingSync": "Menunggu segerak",
+  "receipt.ssm": "SSM {number}",
+  "receipt.tel": "Tel {phone}",
+  "receipt.thankYou": "Terima kasih",
+  "receipt.repairIntake": "Penerimaan baiki",
+  "receipt.ticket": "Tiket",
+  "receipt.customer": "Pelanggan",
+  "receipt.phone": "Telefon",
+  "receipt.device": "Peranti",
+  "receipt.imei": "IMEI/No. siri",
+  "receipt.issue": "Masalah: {issue}",
+  "receipt.estimate": "Anggaran",
+  "receipt.deposit": "Deposit",
+  "receipt.scanToTrack": "Imbas untuk menjejak pembaikan anda",
+  "receipt.signature": "Tandatangan pelanggan",
+  "receipt.salesReceipt": "Resit jualan",
+  "receipt.receiptNo": "Resit",
+  "receipt.cashier": "Juruwang",
+  "receipt.subtotal": "Jumlah kecil",
+  "receipt.discount": "Diskaun",
+  "receipt.total": "Jumlah",
+  "receipt.payment": "Pembayaran",
+  "receipt.tendered": "Diterima",
+  "receipt.change": "Baki",
+};
