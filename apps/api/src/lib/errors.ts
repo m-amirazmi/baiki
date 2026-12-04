@@ -14,6 +14,7 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly extra: HttpErrorExtra = {},
+    public readonly clearCookies: readonly string[] = [],
   ) {
     super(message);
     this.name = "HttpError";
@@ -51,7 +52,9 @@ export const errorHandler = new Elysia({ name: "error-handler" }).onError({ as: 
     if (error.status === 429 && error.extra.retryAfterSeconds !== undefined) {
       headers["retry-after"] = String(error.extra.retryAfterSeconds);
     }
-    return json(error.status, body, headers);
+    const res = json(error.status, body, headers);
+    for (const name of error.clearCookies) res.headers.append("set-cookie", clearCookieHeader(name));
+    return res;
   }
   if (code === "VALIDATION") {
     const v = error as unknown as ValidationLike;

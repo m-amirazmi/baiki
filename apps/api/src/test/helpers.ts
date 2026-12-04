@@ -64,6 +64,7 @@ export interface ReqOptions {
   cookie?: string;
   origin?: string | null;
   ip?: string;
+  target?: { handle: (request: Request) => Response | Promise<Response> };
 }
 
 export async function req(method: string, path: string, opts: ReqOptions = {}): Promise<Response> {
@@ -72,7 +73,7 @@ export async function req(method: string, path: string, opts: ReqOptions = {}): 
   if (opts.origin) headers.origin = opts.origin;
   const cookie = opts.cookie ?? opts.jar?.header();
   if (cookie) headers.cookie = cookie;
-  const res = await app.handle(
+  const res = await (opts.target ?? app).handle(
     new Request(`http://localhost:14000${path}`, {
       method,
       headers,
@@ -183,8 +184,16 @@ export async function resetLimiters(): Promise<void> {
   for (const email of [OWNER_EMAIL, MANAGER_EMAIL]) {
     pinRateLimiter.reset(`pinset:actor:${await userIdByEmail(email)}`);
   }
+  for (const code of ["KT-HQ", "DGN", "KMM", "BSU"]) {
+    pinRateLimiter.reset(`pin:manager:${await outletIdByCode(code)}`);
+  }
 }
 
 export function cookieAttrs(res: Response, name: string): string {
   return res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`)) ?? "";
+}
+
+/** All set-cookie lines that clear (Max-Age=0) the named cookie. */
+export function cookieClears(res: Response, name: string): boolean {
+  return res.headers.getSetCookie().some((c) => c.startsWith(`${name}=`) && /max-age=0/i.test(c));
 }

@@ -60,8 +60,7 @@ export const authRoutes = new Elysia({ prefix: "/api/auth", cookie: counterCooki
       assertOrigin(request, counterOrigins);
       const terminal = await resolveTerminal(readCookie(terminalPayloadSchema, cookie[TERMINAL_COOKIE]?.value));
       if (!terminal) {
-        cookie[TERMINAL_COOKIE]?.remove();
-        throw new HttpError(401, "TERMINAL_NOT_BOUND", "Terminal is not bound to an outlet");
+        throw new HttpError(401, "TERMINAL_NOT_BOUND", "Terminal is not bound to an outlet", {}, [TERMINAL_COOKIE]);
       }
       const { staff, payload } = await unlockWithPin(terminal, body.pin);
       cookie[STAFF_COOKIE]?.set({ value: payload, maxAge: STAFF_MAX_AGE });
