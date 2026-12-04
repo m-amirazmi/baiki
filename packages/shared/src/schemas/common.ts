@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { FLOOR_EMAIL_DOMAIN } from "../enums";
 import { SEN_MAX } from "../money";
 import { normalizeMyPhone } from "../phone";
 
@@ -33,3 +34,25 @@ export const qtySchema = z.number().int().min(1);
 export const signedQtySchema = z.number().int().refine((n) => n !== 0, "Quantity must not be 0");
 
 export const isoDateTimeSchema = z.iso.datetime();
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email())
+  .refine((v) => !v.endsWith(`@${FLOOR_EMAIL_DOMAIN}`), "This email domain is reserved");
+export const passwordSchema = z.string().min(8).max(128);
+
+export const apiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    retryAfterSeconds: z.number().optional(),
+    remainingAttempts: z.number().optional(),
+    issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  }),
+});
+export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const okSchema = z.object({ ok: z.literal(true) });
+export const idParamsSchema = z.object({ id: uuidSchema });

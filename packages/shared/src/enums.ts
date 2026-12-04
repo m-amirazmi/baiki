@@ -62,3 +62,6 @@ export type StockReferenceType = (typeof STOCK_REFERENCE_TYPES)[number];
 
 export const CURRENCIES = ["MYR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
+
+/** Placeholder email domain for floor staff without a real email. Never user-supplied. */
+export const FLOOR_EMAIL_DOMAIN = "floor.baiki.invalid";

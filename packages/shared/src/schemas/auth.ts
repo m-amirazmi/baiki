@@ -1,10 +1,10 @@
 import { z } from "zod/v4";
-import { USER_ROLES, USER_STATUSES } from "../enums";
-import { myPhoneSchema, pinSchema, uuidSchema } from "./common";
+import { USER_ROLES } from "../enums";
+import { emailSchema, pinSchema, uuidSchema } from "./common";
 
 export const terminalBindSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1),
+  email: emailSchema,
+  password: z.string().min(1).max(128),
   outletId: uuidSchema,
 });
 export type TerminalBindInput = z.infer<typeof terminalBindSchema>;
@@ -12,42 +12,34 @@ export type TerminalBindInput = z.infer<typeof terminalBindSchema>;
 export const pinUnlockSchema = z.object({ pin: pinSchema });
 export type PinUnlockInput = z.infer<typeof pinUnlockSchema>;
 
-/** Never exposes pinHash. */
-export const staffSchema = z.object({
+export const terminalStateSchema = z.object({
+  terminalId: uuidSchema,
+  outlet: z.object({ id: uuidSchema, code: z.string(), name: z.string() }),
+  boundAt: z.iso.datetime(),
+});
+export type TerminalStateDto = z.infer<typeof terminalStateSchema>;
+
+export const counterStaffSchema = z.object({
   id: uuidSchema,
   name: z.string(),
-  email: z.string(),
   role: z.enum(USER_ROLES),
   outletId: uuidSchema.nullable(),
-  phone: z.string().nullable(),
-  status: z.enum(USER_STATUSES),
-  createdAt: z.iso.datetime(),
 });
-export type StaffDto = z.infer<typeof staffSchema>;
+export type CounterStaffDto = z.infer<typeof counterStaffSchema>;
 
-export const createStaffSchema = z
-  .object({
-    name: z.string().trim().min(1),
-    email: z.email(),
-    role: z.enum(USER_ROLES),
-    outletId: uuidSchema.nullable(),
-    phone: myPhoneSchema.optional(),
-    pin: pinSchema,
-  })
-  .refine((v) => v.role === "owner" || v.outletId !== null, {
-    path: ["outletId"],
-    message: "outletId is required for non-owner staff",
-  });
-export type CreateStaffInput = z.infer<typeof createStaffSchema>;
+export const terminalBindResponseSchema = z.object({ terminal: terminalStateSchema });
+export type TerminalBindResponse = z.infer<typeof terminalBindResponseSchema>;
 
-export const updateStaffSchema = z.object({
-  name: z.string().trim().min(1).optional(),
-  role: z.enum(USER_ROLES).optional(),
-  outletId: uuidSchema.nullable().optional(),
-  phone: myPhoneSchema.nullable().optional(),
-  status: z.enum(USER_STATUSES).optional(),
+export const pinUnlockResponseSchema = z.object({
+  terminal: terminalStateSchema,
+  staff: counterStaffSchema,
+  expiresAt: z.iso.datetime(),
 });
-export type UpdateStaffInput = z.infer<typeof updateStaffSchema>;
+export type PinUnlockResponse = z.infer<typeof pinUnlockResponseSchema>;
 
-export const setStaffPinSchema = z.object({ pin: pinSchema });
-export type SetStaffPinInput = z.infer<typeof setStaffPinSchema>;
+export const authMeSchema = z.object({
+  terminal: terminalStateSchema.nullable(),
+  staff: counterStaffSchema.nullable(),
+  staffExpiresAt: z.iso.datetime().nullable(),
+});
+export type AuthMeDto = z.infer<typeof authMeSchema>;
