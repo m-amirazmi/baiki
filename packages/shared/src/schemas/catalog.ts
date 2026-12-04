@@ -33,7 +33,19 @@ export const catalogItemSchema = z.object({
 });
 export type CatalogItemDto = z.infer<typeof catalogItemSchema>;
 
-const catalogItemBase = z.object({
+export const itemStockLevelSchema = z.object({
+  outletId: uuidSchema,
+  outletCode: z.string(),
+  outletName: z.string(),
+  quantity: z.number().int(),
+});
+export type ItemStockLevel = z.infer<typeof itemStockLevelSchema>;
+
+/** Catalog item plus live per-outlet stock (empty when the item does not track stock). */
+export const inventoryItemSchema = catalogItemSchema.extend({ stock: z.array(itemStockLevelSchema) });
+export type InventoryItemDto = z.infer<typeof inventoryItemSchema>;
+
+const catalogItemBase =z.object({
   sku: z.string().trim().min(1),
   barcode: nullableTrimmed.optional(),
   name: z.string().trim().min(1),
