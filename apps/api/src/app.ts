@@ -41,6 +41,13 @@ export const app = new Elysia()
     detail: { hide: true },
   })
   .get("/api/health", () => ({ status: "ok" as const }))
-  .group("/api", (api) => api.use(shopRoutes).use(inventoryRoutes).use(staffRoutes).use(storageRoutes).use(taxonomyRoutes));
+  .group("/api", (api) =>
+    api
+      .use(shopRoutes)
+      .use(inventoryRoutes)
+      .use(staffRoutes)
+      .use(storageRoutes)
+      .use(taxonomyRoutes),
+  );
 
 export type App = typeof app;

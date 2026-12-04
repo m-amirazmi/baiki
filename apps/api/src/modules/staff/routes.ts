@@ -32,15 +32,25 @@ export const staffRoutes = new Elysia({ prefix: "/staff", name: "staff-routes" }
     response: { 201: staffSchema, 400: err, 401: err, 403: err, 404: err, 409: err, 429: err },
     detail: { tags, summary: "Create staff" },
   })
-  .patch("/:id", async ({ actor, params, body, status }) => status(200, await updateStaff(actor, params.id, body)), {
-    params: idParamsSchema,
-    body: updateStaffSchema,
-    response: { 200: staffSchema, 400: err, 401: err, 403: err, 404: err, 409: err },
-    detail: { tags, summary: "Update staff" },
-  })
-  .patch("/:id/pin", async ({ actor, params, body, status }) => status(200, await setStaffPin(actor, params.id, body.pin)), {
-    params: idParamsSchema,
-    body: setStaffPinSchema,
-    response: { 200: okSchema, 400: err, 401: err, 403: err, 404: err, 409: err, 429: err },
-    detail: { tags, summary: "Set a staff member's 4-digit PIN" },
-  });
+  .patch(
+    "/:id",
+    async ({ actor, params, body, status }) =>
+      status(200, await updateStaff(actor, params.id, body)),
+    {
+      params: idParamsSchema,
+      body: updateStaffSchema,
+      response: { 200: staffSchema, 400: err, 401: err, 403: err, 404: err, 409: err },
+      detail: { tags, summary: "Update staff" },
+    },
+  )
+  .patch(
+    "/:id/pin",
+    async ({ actor, params, body, status }) =>
+      status(200, await setStaffPin(actor, params.id, body.pin)),
+    {
+      params: idParamsSchema,
+      body: setStaffPinSchema,
+      response: { 200: okSchema, 400: err, 401: err, 403: err, 404: err, 409: err, 429: err },
+      detail: { tags, summary: "Set a staff member's 4-digit PIN" },
+    },
+  );
