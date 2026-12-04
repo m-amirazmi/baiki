@@ -3,6 +3,18 @@
 > **Purpose:** Master execution specification for **Claude Code** (and `.claude/agents/*`) to build **Baiki POS** for **AfixGadget** from scratch (`Phase 0`) to production cutover (`Phase 5`).
 > **Execution Rule:** Execute strictly phase-by-phase (`0A → 0B → 0C → 1A → ... → 5D`). Build the backend API, shared schemas, and Eden Treaty types **first** (`Phases 0–4`). When starting the frontend (`Phase 5`), build **clean, unstyled atomic primitives in `packages/ui` first** (`Phase 5A-Pre`) before assembling pages—**do not** copy-paste monolithic 50KB JSX files from the legacy Next.js repo. Never advance to the next sub-phase until all **Done Criteria** and verification gates (`bun run typecheck`, `bun run lint`, `bun test`) pass with zero errors.
 
+## Automated Phase Execution Protocol
+
+When the user says **"Run Phase <X>"** or **"Run next phase"** (check `PROGRESS.md` for the next unchecked phase), execute the matching subagent pipeline **strictly sequentially** (never in parallel) and stop once `progress-tracker` finishes:
+
+- **Architecture-Gated Phases (`0A`, `0B`, `1A`, `1B`, `1C`, `3B`, `4B`, `4C`, `5B`):**
+  `architect` → `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`
+
+- **Direct Implementation Phases (`0C`, `2A`, `2B`, `3A`, `4A`, `5A-Pre`, `5A`, `5C`, `5D`):**
+  `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`
+
+Do not execute implementation, testing, git commits, or progress updates directly in the main session—always delegate each step to its designated subagent.
+
 ---
 
 ## 1. Subagent Orchestration & Quota Discipline (`.claude/agents/`)
