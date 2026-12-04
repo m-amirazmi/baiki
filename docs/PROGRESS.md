@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `77c4ad5`. Phases 0 to 4 (backend, shared contracts, Eden types) and Phase 5A-Pre (design system and primitives) are complete. Commits up to `22c9c14` were local-only per the earlier update. `2f2ead3` to `77c4ad5` are reported as pushed to origin/dev; the branch shows no ahead count against `origin/dev`.
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `28af374`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history) and Phase 5A.1 (counter hardening and E2E) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -128,16 +128,57 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
   - Oxlint: `react/only-export-components` off for `packages/ui/src/**` (`77c4ad5`).
   - Verification (caller-reported, not re-run here): `typecheck`, `lint`, `build` pass; `bun test` 222 pass, 0 fail (30 files).
   - Static checks clean: no raw hex or palette colours, hand-rolled controls or Next imports in `apps/*`, no `.tsx` over 200 lines.
+  - Open items (triaged 2026-12-05):
+    - ~~Dark/light render and 48px controls not checked in a browser~~. Done by the Playwright visual check (see 5A). The 80mm print view moves to **5A.1**.
+    - `SignaturePad` was written fresh because the legacy repo was not found. The repo is actually at `../afixgadget-baiki/` (the `CLAUDE.md` path is now corrected). **5A.1** compares the pad against the legacy `signature-pad.tsx`, and **5A.2** extracts `language.tsx`.
+    - shadcn components hand-written to the new-york pattern. Closed: no action needed.
+    - Theme has no green token, so "ok" status uses `chart-3`. Moves to **5A.1** (`--success` token).
+    - Receipt labels are English only. Moves to **5A.2**.
+    - Admin and counter JS chunks about 554 kB. `autoCodeSplitting` is already on; vendor `manualChunks` moves to **5A.1**.
+- [x] **5A** Counter shell, shift lock, repair intake & history (`apps/counter`). `4d0c956`, `33bb183`, `821c4a5`, `158d70c`, `ea259f2`, `05761fc`, `6de42d8`
+  - Shared and API: optional `assignedTechId` on intake, validated as an active same-outlet technician (400 `INVALID_TECHNICIAN`). `GET /api/counter/technicians` behind `counterAuth` (`4d0c956`, `33bb183`).
+  - PWA via `vite-plugin-pwa` with precache and manifest. Icons are placeholders (`158d70c`).
+  - Dexie cache (outlets, taxonomy, shop settings, technicians, auth state) and outbox with ordered replay, `QUEUED/SYNCING/SYNCED/FAILED` and retry. TanStack Query `networkMode: "offlineFirst"` (`ea259f2`).
+  - `CounterShell`, `PinLockOverlay` (offline-disabled), `bind` screen with local terminal name (`05761fc`).
+  - 6-step intake through the outbox. Offline receipts show `PENDING SYNC` with `LOCAL-xxxxxx` number. Repairs history table, detail drawer and WhatsApp handoff modal (`6de42d8`). Phone drawer fix (`821c4a5`).
+  - Verification (reported by caller, not re-run here): `typecheck` 8/8, `build` 4/4, `lint` 0 warnings and 0 errors, `bun test` 222 pass / 0 fail (30 files), `drizzle-kit generate` no changes. Static checks clean. Largest `.tsx` is 155 lines.
+  - Playwright visual check (2026-12-05, `scripts/visual-check.ts`, headless Chromium):
+    - Bind → PIN `3333` → `/`, `/intake` and `/repairs` work in dark and light at 390/820/1440px, with 0 console errors.
+    - Every button, input and select measures 48px; only the device tiles are larger (74px). One field surface per theme (dark `rgb(20,20,23)`, light white).
+    - Found and fixed (uncommitted): Eden coerced ISO date strings to `Date` at runtime, so zod parsing in the Dexie cache failed and a fresh terminal's bind form never loaded. Fixed with `parseDate: false` in `packages/api-client`.
+  - Open items (triaged 2026-12-05):
+    - Not yet browser-verified: the full intake flow, 80mm print, WhatsApp handoff, offline outbox replay and PWA install. Moves to **5A.1**.
+    - No EN/MS i18n. Moves to **5A.2**.
+    - Offline receipt QR points to `/r/pending` until sync. Moves to **5A.3** (architect). WhatsApp handoff staying disabled until sync is correct: `techToken` is server-only.
+    - Bind diagonal panel, category/brand images, `1 brands` plural, phone header badge truncation and placeholder PWA icons move to **5A.1**. Real icons need an owner-supplied logo.
+    - No tests for `GET /api/counter/technicians` or `assignedTechId`. Moves to **5A.1**.
+    - Closed, no action:
+      - Terminal name is local-only, because a server-side name needs a table outside the 21-table schema.
+      - The repairs list is online-only, which the spec does not require; 5B caches ready repairs.
+      - The technician picker lists `TECHNICIAN` staff only, which matches the spec.
+    - `/` still shows the old outlets page. **5B** replaces it.
+    - Commit trailer used `Claude Haiku 5.5` instead of Opus 5.5. History not rewritten.
+- [x] **5A.1** Counter hardening & Playwright E2E verification. `e29025c`, `1abd348`, `89d50cd`, `a49866d`, `e2724ec`, `14ef743`, `28af374`
+  - E2E: `scripts/e2e.ts` and `scripts/lib/browser.ts`, exposed as root `test:e2e` (and `visual-check`). Covers bind, PIN `3333`, 6-step intake, 80mm receipt (PDF at 80mm, screenshot, QR), history, detail drawer, `wa.me` handoff to `/t/<techToken>`, offline intake (`QUEUED`, `PENDING SYNC`) and reconnect replay to `SYNCED`, returning-customer autofill. Dark/light at 390/820/1440 assert 48px controls and one field surface. Output in `scripts/.out` (gitignored).
+  - Service worker and manifest checks run only with `E2E_REQUIRE_SW=1` against a `vite preview` build on `:14200`. On the dev server they WARN and skip.
+  - Tests: `apps/api/src/modules/repair/counter-technicians.test.ts` (`e2724ec`) covers `GET /api/counter/technicians` and `INVALID_TECHNICIAN`.
+  - `--success` / `--success-foreground` tokens in `globals.css` and `docs/design-system.md` (`1abd348`).
+  - UI fixes: plural subtitles, branch badge kept on phone header, bind diagonal panel, taxonomy images on `SelectableTile` with icon fallback (`89d50cd`, `1abd348`).
+  - Vendor chunk split in counter, admin and tracker (`a49866d`). Largest chunk 431 kB, no warnings.
+  - Branding: manifest icons incl. maskable, `favicon-64`, `apple-touch-icon`, `favicon.svg` removed, `BrandLogo` on bind, PIN and receipt (`89d50cd`, `1abd348`).
+  - SignaturePad ported from legacy: devicePixelRatio, pointer capture, resize redraw, empty detection (`1abd348`).
+  - Fix: `parseDate: false` in api-client (`e29025c`). Customer lookup no longer caches "not found" for 60s.
+  - Verification (caller re-ran, not re-run here): `drizzle-kit generate` no changes; `typecheck` 8/8; `lint` 0 warnings and 0 errors; `bun test` 228 pass / 0 fail (31 files); `build` 4/4 with no chunk warnings; `test:e2e` passed against dev servers; SW variant passed against preview build (builder-reported).
   - Open items:
-    - Dark/light render, 48px control height and 80mm print view not yet checked in a browser. Do this early in 5A.
-    - Legacy repo missing, so `SignaturePad` was written fresh rather than extracted.
-    - shadcn components hand-written to the new-york pattern (unified `radix-ui`, plus vaul and cmdk).
-    - Theme has no green token, so "ok" status uses `chart-3`.
-    - Receipt labels are English only.
-    - Admin and counter JS chunks about 554 kB, over Vite's 500 kB advisory. Code-splitting is a candidate.
-- [ ] **5A** Counter shell, shift lock, repair intake & history
-  - Counter home is rebuilt on `@baiki/ui` (`b7b6c14`). No `CounterShell`, `PinLockOverlay`, `bind`, `intake`, or `repairs` yet.
-  - No evidence yet of PWA (`vite-plugin-pwa`) or Dexie setup in `apps/counter`.
+    - `scripts/` is not covered by `typecheck`.
+    - E2E leaves `E2E…` tickets and customers in the DB.
+    - Admin and tracker react chunk is 431 kB, near the 500 kB limit.
+    - Unconfirmed: whether TanStack Query resumes cleanly right after a real offline-to-online transition.
+    - Offline receipt QR still points to `/r/pending`. Moves to **5A.3**.
+  - Chromium is installed locally; on WSL it needs `libnss3 libnspr4 libasound2t64`.
+  - Branding assets: `packages/ui/src/assets/brand/afixgadget-logo{,-black,-white}.png` (owner logo, trimmed).
+- [ ] **5A.2** EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels)
+- [ ] **5A.3** Offline-safe repair tracking QR (architect-gated)
 - [ ] **5B** Counter unified POS, sales history & Dexie outbox
   - Not started.
 - [ ] **5C** Admin backoffice & tracker mobile SPA
@@ -147,5 +188,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5A - Counter shell, shift lock, repair intake & history (`apps/counter`).** Follow `docs/design-system.md` §1. First, check dark/light render, 48px controls and the 80mm print view in a browser.
+**5A.2 - EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels).** Spec is in `CLAUDE.md` §7. Source strings are in `../afixgadget-baiki/modules/shared/language.tsx`.
 Direct implementation (no `architect`): `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
+
+Then 5A.3 (architect-gated), then 5B (architect-gated). i18n goes before 5B so the POS screens use `t()` from the start.
