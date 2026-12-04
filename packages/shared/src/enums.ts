@@ -1,0 +1,46 @@
+export const USER_ROLES = ["owner", "outlet_manager", "frontdesk", "technician"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const USER_STATUSES = ["ACTIVE", "INACTIVE"] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];
+
+export const ITEM_TYPES = ["RETAIL", "PART", "SERVICE"] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
+
+export const SERIALIZED_STATUSES = ["IN_STOCK", "RESERVED", "SOLD", "DEFECTIVE"] as const;
+export type SerializedStatus = (typeof SERIALIZED_STATUSES)[number];
+
+export const STOCK_MOVEMENT_TYPES = [
+  "STOCK_IN",
+  "SALE",
+  "REPAIR_PART",
+  "TRANSFER",
+  "ADJUSTMENT",
+] as const;
+export type StockMovementType = (typeof STOCK_MOVEMENT_TYPES)[number];
+
+export const REPAIR_STATUSES = [
+  "INTAKE",
+  "DIAGNOSING",
+  "WAITING_PARTS",
+  "IN_REPAIR",
+  "READY",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+export type RepairStatus = (typeof REPAIR_STATUSES)[number];
+
+export const ATTACHMENT_STAGES = ["INTAKE", "DIAGNOSTIC", "AFTER_REPAIR"] as const;
+export type AttachmentStage = (typeof ATTACHMENT_STAGES)[number];
+
+export const PAYMENT_METHODS = ["CASH", "CARD", "QR_DUITNOW", "TRANSFER", "SPLIT"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const SALE_STATUSES = ["COMPLETED", "VOIDED"] as const;
+export type SaleStatus = (typeof SALE_STATUSES)[number];
+
+export const SALE_LINE_TYPES = ["RETAIL", "SERVICE", "REPAIR_TICKET"] as const;
+export type SaleLineType = (typeof SALE_LINE_TYPES)[number];
+
+export const TAXONOMY_SCOPES = ["REPAIR", "POS"] as const;
+export type TaxonomyScope = (typeof TAXONOMY_SCOPES)[number];
