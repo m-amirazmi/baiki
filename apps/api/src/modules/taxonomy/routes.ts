@@ -1,0 +1,109 @@
+import { Elysia } from "elysia";
+import { z } from "zod/v4";
+import {
+  apiErrorSchema,
+  brandSchema,
+  categoryTreeSchema,
+  createBrandSchema,
+  createCategorySchema,
+  createModelSchema,
+  idParamsSchema,
+  modelSchema,
+  scopeParamsSchema,
+  taxonomyScopeQuerySchema,
+  taxonomyScopeSchema,
+  updateBrandSchema,
+  updateCategorySchema,
+  updateModelSchema,
+} from "@baiki/shared";
+import { guards } from "../../middleware/guards";
+import {
+  addCategoryScope,
+  createBrand,
+  createCategory,
+  createModel,
+  listAdminCategoryTree,
+  listCategoryTree,
+  removeCategoryScope,
+  updateBrand,
+  updateCategory,
+  updateModel,
+} from "./service";
+
+const tags = ["Taxonomy"];
+const err = apiErrorSchema;
+const adminAuth = ["OWNER", "OUTLET_MANAGER"] as const;
+const writeErrors = { 400: err, 401: err, 403: err, 404: err, 409: err } as const;
+
+export const taxonomyRoutes = new Elysia({ prefix: "/taxonomy", name: "taxonomy-routes" })
+  .use(guards)
+  .get("/categories", async ({ query }) => listCategoryTree(query.scope), {
+    query: taxonomyScopeQuerySchema,
+    response: { 200: z.array(categoryTreeSchema), 400: err },
+    detail: { tags, summary: "Active categories with nested active brands and models for a scope" },
+  })
+  .get("/admin/categories", async () => listAdminCategoryTree(), {
+    adminAuth,
+    response: { 200: z.array(categoryTreeSchema), 401: err, 403: err },
+    detail: { tags, summary: "All categories including inactive (admin)" },
+  })
+  .post("/categories", async ({ body, status }) => status(201, await createCategory(body)), {
+    adminAuth,
+    body: createCategorySchema,
+    response: { 201: categoryTreeSchema, ...writeErrors },
+    detail: { tags, summary: "Create category with scopes" },
+  })
+  .patch("/categories/:id", async ({ params, body, status }) => status(200, await updateCategory(params.id, body)), {
+    adminAuth,
+    params: idParamsSchema,
+    body: updateCategorySchema,
+    response: { 200: categoryTreeSchema, ...writeErrors },
+    detail: { tags, summary: "Update category (scopes, when given, are replaced)" },
+  })
+  .post(
+    "/categories/:id/scopes",
+    async ({ params, body, status }) => status(200, await addCategoryScope(params.id, body.scope)),
+    {
+      adminAuth,
+      params: idParamsSchema,
+      body: z.object({ scope: taxonomyScopeSchema }),
+      response: { 200: categoryTreeSchema, ...writeErrors },
+      detail: { tags, summary: "Add a scope to a category" },
+    },
+  )
+  .delete(
+    "/categories/:id/scopes/:scope",
+    async ({ params, status }) => status(200, await removeCategoryScope(params.id, params.scope)),
+    {
+      adminAuth,
+      params: scopeParamsSchema,
+      response: { 200: categoryTreeSchema, ...writeErrors },
+      detail: { tags, summary: "Remove a scope from a category" },
+    },
+  )
+  .post("/brands", async ({ body, status }) => status(201, await createBrand(body)), {
+    adminAuth,
+    body: createBrandSchema,
+    response: { 201: brandSchema, ...writeErrors },
+    detail: { tags, summary: "Create brand" },
+  })
+  .patch("/brands/:id", async ({ params, body, status }) => status(200, await updateBrand(params.id, body)), {
+    adminAuth,
+    params: idParamsSchema,
+    body: updateBrandSchema,
+    response: { 200: brandSchema, ...writeErrors },
+    detail: { tags, summary: "Update brand" },
+  })
+  .post("/models", async ({ body, status }) => status(201, await createModel(body)), {
+    adminAuth,
+    body: createModelSchema,
+    response: { 201: modelSchema, ...writeErrors },
+    detail: { tags, summary: "Create model" },
+  })
+  .patch("/models/:id", async ({ params, body, status }) => status(200, await updateModel(params.id, body)), {
+    adminAuth,
+    params: idParamsSchema,
+    body: updateModelSchema,
+    response: { 200: modelSchema, ...writeErrors },
+    detail: { tags, summary: "Update model" },
+  });

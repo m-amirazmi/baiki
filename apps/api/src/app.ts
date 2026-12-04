@@ -9,6 +9,7 @@ import { authRoutes } from "./modules/auth/routes";
 import { staffRoutes } from "./modules/staff/routes";
 import { storageRoutes } from "./modules/storage/routes";
 import { shopRoutes } from "./modules/shop/routes";
+import { taxonomyRoutes } from "./modules/taxonomy/routes";
 
 export const app = new Elysia()
   .use(errorHandler)
@@ -39,6 +40,6 @@ export const app = new Elysia()
     detail: { hide: true },
   })
   .get("/api/health", () => ({ status: "ok" as const }))
-  .group("/api", (api) => api.use(shopRoutes).use(staffRoutes).use(storageRoutes));
+  .group("/api", (api) => api.use(shopRoutes).use(staffRoutes).use(storageRoutes).use(taxonomyRoutes));
 
 export type App = typeof app;
