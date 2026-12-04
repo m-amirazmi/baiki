@@ -7,10 +7,10 @@
 
 When the user says **"Run Phase <X>"** or **"Run next phase"** (check `PROGRESS.md` for the next unchecked phase), execute the matching subagent pipeline **strictly sequentially** (never in parallel) and stop once `progress-tracker` finishes:
 
-- **Architecture-Gated Phases (`0A`, `0B`, `1A`, `1B`, `1C`, `3B`, `4B`, `4C`, `5B`):**
+- **Architecture-Gated Phases (`0A`, `0B`, `1A`, `1B`, `1C`, `3B`, `4B`, `4C`, `5A.3`, `5B`):**
   `architect` → `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`
 
-- **Direct Implementation Phases (`0C`, `2A`, `2B`, `3A`, `4A`, `5A-Pre`, `5A`, `5C`, `5D`):**
+- **Direct Implementation Phases (`0C`, `2A`, `2B`, `3A`, `4A`, `5A-Pre`, `5A`, `5A.1`, `5A.2`, `5C`, `5D`):**
   `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`
 
 Do not execute implementation, testing, git commits, or progress updates directly in the main session—always delegate each step to its designated subagent.
@@ -27,9 +27,9 @@ Three specialized subagents are configured under `.claude/agents/`. Invoke them 
 
 ---
 
-## 2. Legacy Reference Repository (`../afixgadget-baiki-legacy/`) — Selective Extraction Only
+## 2. Legacy Reference Repository (`../afixgadget-baiki/`) — Selective Extraction Only
 
-The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) contains oversized monolithic workbench files (`50KB+`). **Do NOT copy-paste whole pages or monolithic workbenches** from it. Only extract domain specifications and isolated logic:
+The previous Next.js App Router repository (`../afixgadget-baiki/`) contains oversized monolithic workbench files (`50KB+`). **Do NOT copy-paste whole pages or monolithic workbenches** from it. Only extract domain specifications and isolated logic:
 
 - **Domain & Business Specs (Read-Only Reference):** `docs/baiki-pos-requirements.md`, `docs/workflow.md`, `docs/database.md`
 - **Seed Data Reference:** `db/seed.ts` (adapt to the 21-table single-tenant multi-branch schema in `packages/db`)
@@ -306,6 +306,32 @@ All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7(
   - Compose `intake.tsx` as a 6-step `StepperTabs` flow (Device Type → Brand & Model → Issue → Customer → Tech & Terms → Summary). It uses `SelectableTile` pickers, a right-hand `SummaryPanel` (bottom sheet on tablet/phone) and a `StickyFooterNav`. Submission queues through the outbox with `clientMutationId`. Build it from small step components (`DevicePickerStep.tsx`, `CustomerIssueStep.tsx`, `TermsSignatureStep.tsx`, `ThermalReceipt80mm.tsx`).
   - Compose `repairs.tsx` from `RepairHistoryTable.tsx`, `RepairDetailDrawer.tsx`, and `WhatsappHandoffModal.tsx` (`wa.me` deep link + QR code for `/t/$techToken`).
   - **Done Criteria:** Complete repair intake flow renders 80mm print view with QR and generates a valid `wa.me` technician handoff link.
+- **Phase 5A.1 — Counter Hardening & Playwright E2E Verification (`apps/counter`, `scripts/`):**
+  - Extend `scripts/visual-check.ts` (Playwright, headless Chromium) into an E2E check exposed as a root `test:e2e` script. It covers bind → PIN unlock → full 6-step intake (tiles, customer lookup, technician, signature drawn on the canvas) → 80mm receipt (`page.pdf` at 80mm width plus a screenshot, QR present) → repair history → detail drawer → `WhatsappHandoffModal` (asserts the `wa.me/<digits>?text=` URL contains `/t/<techToken>`) → offline intake (`context.setOffline(true)`, `PENDING SYNC` + `QUEUED`) → reconnect replays it to `SYNCED`. Also assert the service worker registers and the manifest is valid.
+  - Add `bun:test` coverage for `GET /api/counter/technicians` and the `assignedTechId` validation (`400 INVALID_TECHNICIAN` for another outlet's technician or a non-technician).
+  - Add a semantic `--success` token (light + dark) in `globals.css` and `docs/design-system.md`. Use it for "ok" `StatusChip`/`ConnectionIndicator` tones instead of `chart-3`.
+  - UI fixes found by the visual check: singular/plural subtitles (`1 brand`), phone header keeps the branch code badge visible (truncate the name, not the badge), the bind screen's yellow diagonal panel (design-system §1), and category/brand/model images on `SelectableTile` when `imageKey` is set (icon fallback otherwise).
+  - Split vendor chunks (`build.rollupOptions.output.manualChunks`: react, tanstack, radix/ui, dexie) so no counter or admin chunk exceeds Vite's 500 kB advisory.
+  - **Branding:** the owner-supplied logo is already trimmed into `packages/ui/src/assets/brand/`: `afixgadget-logo.png` (black on white, the master), plus `afixgadget-logo-black.png` and `afixgadget-logo-white.png` (transparent). Branded icons are already in `apps/counter/public/`: `pwa-192.png`, `pwa-512.png`, `pwa-maskable-512.png`, `apple-touch-icon.png` and `favicon-64.png`.
+    - Wire the icons: manifest entries including `purpose: "maskable"`, `<link rel="icon">` and `apple-touch-icon` in `index.html`, and remove the old `favicon.svg`.
+    - Export a `BrandLogo` primitive from `@baiki/ui` that picks the black or white variant from the resolved theme, so no `dark:` colour overrides are needed. Use it in the `AppShell` header (replacing the `BAIKI` wordmark), on the bind/PIN split screens, and in `ThermalReceipt80mm` (black variant, prints on thermal paper).
+  - Compare `packages/ui/src/components/signature-pad.tsx` against the legacy `../afixgadget-baiki/modules/repair/components/signature-pad.tsx` and port any missing behaviour, such as devicePixelRatio scaling, pointer capture, resize handling or empty-canvas detection.
+  - **Done Criteria:** `bun run test:e2e` passes against a seeded DB and running dev servers, reproducing the 5A Done Criteria in a real browser. Dark/light screenshots at 390/820/1440px show 48px controls and one field surface per theme. No build chunk warnings.
+- **Phase 5A.2 — EN/MS i18n (`packages/shared`, `packages/ui`, `apps/counter`):**
+  - Extract the EN/MS strings from the legacy `../afixgadget-baiki/modules/shared/language.tsx`, a flat `translations.en` / `translations.ms` object of about 1000 lines.
+    - Keep only the keys the new apps use, renamed into dotted namespaces (`nav.*`, `intake.*`, `repairs.*`, `pos.*`, `receipt.*`, `pin.*`, `common.*`).
+    - Store strings in sentence case: legacy values such as `"OPERATIONS"` lose their baked-in uppercase.
+    - Write new keys for strings the legacy file lacks, and flag the new MS strings for native review.
+  - Add a typed dictionary in `packages/shared/src/i18n/` (`en.ts` as the key source, `ms.ts` typed `Record<keyof typeof en, string>` so a missing key fails typecheck), plus `t(key, params?)` with `{name}` interpolation and plural-aware helpers.
+  - Add `I18nProvider` + `useT()` in `packages/ui` (persists `baiki-locale` in `localStorage`, default `EN`, locale values `EN | MS`). Add the EN/MS `SegmentedToggle` to the sidebar footer above DARK/LIGHT (design-system §5).
+  - Route every visible string in `packages/ui` primitives (PinPad labels, `ThermalReceipt80mm` labels, `ManagerPinModal`, `ConnectionIndicator`, `EmptyState` defaults) and `apps/counter` through `t()`. Strings are stored in sentence case; uppercase comes from CSS only.
+  - Add a `bun:test` that asserts EN and MS have identical key sets and matching interpolation placeholders.
+  - **Done Criteria:** Toggling EN/MS on the counter switches every visible string, including the printed 80mm receipt. The choice survives reload. The E2E check passes in both locales.
+- **Phase 5A.3 — Offline-Safe Repair Tracking QR (`apps/api`, `packages/shared`, `apps/counter`):**
+  - Invoke `architect` to decide how an intake printed offline gets a working customer QR. Recommended: the counter generates the `trackingToken` client-side (`crypto.getRandomValues`, ≥ 128 bits, URL-safe) and sends it with `clientMutationId`. The server validates its format and uniqueness, keeps it, and still generates `techToken` server-side. The tracker shows a "ticket syncing, check back shortly" state for a token not yet on the server.
+  - Update `createRepairSchema`, `POST /api/repairs` (accepts and validates an optional client token, `409` on collision so the outbox regenerates) and the public tracker endpoint's not-found response.
+  - `builder` writes `bun:test` tests for token validation, collisions and idempotent replay; `schema-test-runner` runs `bun test`.
+  - **Done Criteria:** An intake created offline prints a receipt whose QR resolves to the real ticket at `/r/$trackingToken` once the outbox syncs, without reprinting.
 - **Phase 5B — `apps/counter` (`:14200`) Unified POS, Sales History & Dexie Offline Outbox:**
   - Compose `index.tsx` (Unified POS: catalog + ready-repairs column on the left, `PosCartPanel` summary on the right with subtotal/discount/payment/total and one `xl` `COMPLETE SALE` CTA) from `CatalogGrid.tsx` (with `CrossBranchStockDrawer.tsx` across all 4 Terengganu branches), `ReadyRepairsModal.tsx`, `PosCartPanel.tsx`, and `ThermalReceipt80mm.tsx`.
   - Compose `sales.tsx` from `SalesHistoryTable.tsx`, `SaleDetailDrawer.tsx`, and `ManagerPinModal.tsx` void flow.
