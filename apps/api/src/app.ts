@@ -3,13 +3,8 @@ import { cors } from "@elysiajs/cors";
 import { fromTypes, openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { auth } from "./lib/auth";
+import { allowedOrigins } from "./lib/env";
 import { shopRoutes } from "./modules/shop/routes";
-
-const allowedOrigins = [
-  process.env.ADMIN_ORIGIN ?? "http://localhost:14100",
-  process.env.COUNTER_ORIGIN ?? "http://localhost:14200",
-  process.env.TRACKER_ORIGIN ?? "http://localhost:14300",
-];
 
 export const app = new Elysia()
   .use(
@@ -18,6 +13,7 @@ export const app = new Elysia()
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
+      exposeHeaders: ["Retry-After"],
     }),
   )
   .use(
@@ -33,6 +29,7 @@ export const app = new Elysia()
     }),
   )
   .all("/api/auth/*", ({ request }) => auth.handler(request), {
+    parse: "none",
     detail: { hide: true },
   })
   .get("/api/health", () => ({ status: "ok" as const }))

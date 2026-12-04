@@ -1,34 +1,66 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { db } from "@baiki/db";
 import * as schema from "@baiki/db/schema";
-
-const PIN_REGEX = /^\d{4}$/;
-const PIN_MAX_ATTEMPTS = 5;
-const PIN_WINDOW_MS = 60_000;
+import { authTrustedOrigins, env, isProd } from "./env";
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:14000",
+  baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/auth",
-  secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: [
-    process.env.ADMIN_ORIGIN ?? "http://localhost:14100",
-    process.env.COUNTER_ORIGIN ?? "http://localhost:14200",
-    process.env.TRACKER_ORIGIN ?? "http://localhost:14300",
-  ],
+  secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: authTrustedOrigins,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
     usePlural: true,
   }),
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+    minPasswordLength: 8,
+    requireEmailVerification: false,
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
+    cookieCache: { enabled: false },
+  },
   advanced: {
+    cookiePrefix: "baiki",
+    // Explicit: Better Auth otherwise disables origin checks when NODE_ENV=test.
+    disableOriginCheck: false,
+    useSecureCookies: isProd,
+    defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
+    ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
     database: {
       generateId: () => Bun.randomUUIDv7(),
     },
   },
-  emailAndPassword: {
+  rateLimit: {
     enabled: true,
-    minPasswordLength: 8,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const [user] = await db
+            .select({ status: schema.users.status, role: schema.users.role })
+            .from(schema.users)
+            .where(eq(schema.users.id, session.userId))
+            .limit(1);
+          if (!user || user.status !== "ACTIVE" || user.role === "technician" || user.role === "frontdesk") {
+            throw new APIError("FORBIDDEN", { message: "This account cannot sign in here." });
+          }
+        },
+      },
+    },
   },
   user: {
     additionalFields: {
@@ -66,99 +98,3 @@ export const auth = betterAuth({
 
 export type AuthSession = typeof auth.$Infer.Session;
 export type AuthUser = typeof auth.$Infer.Session.user;
-
-// --- 4-Digit PIN Hashing & Verification ---
-
-export function isValidPinFormat(pin: string): boolean {
-  return PIN_REGEX.test(pin);
-}
-
-export async function hashPin(pin: string): Promise<string> {
-  if (!isValidPinFormat(pin)) {
-    throw new Error("PIN must be exactly 4 numeric digits.");
-  }
-
-  return Bun.password.hash(pin, { algorithm: "argon2id" });
-}
-
-export async function verifyPin(pin: string, pinHash: string | null | undefined): Promise<boolean> {
-  if (!pinHash || !isValidPinFormat(pin)) {
-    return false;
-  }
-
-  return Bun.password.verify(pin, pinHash);
-}
-
-// --- Sliding-Window PIN Rate Limiter (Max 5 Failed Attempts / 60s) ---
-
-export interface PinRateLimitStatus {
-  allowed: boolean;
-  remainingAttempts: number;
-  retryAfterSeconds: number;
-}
-
-const failedAttemptsByKey = new Map<string, number[]>();
-
-function getActiveTimestamps(key: string, now: number): number[] {
-  const existing = failedAttemptsByKey.get(key);
-  if (!existing) return [];
-
-  const cutoff = now - PIN_WINDOW_MS;
-  const active = existing.filter((ts) => ts > cutoff);
-
-  if (active.length === 0) {
-    failedAttemptsByKey.delete(key);
-  } else if (active.length !== existing.length) {
-    failedAttemptsByKey.set(key, active);
-  }
-
-  return active;
-}
-
-export const pinRateLimiter = {
-  check(key: string, now = Date.now()): PinRateLimitStatus {
-    const active = getActiveTimestamps(key, now);
-
-    if (active.length >= PIN_MAX_ATTEMPTS) {
-      const oldestAttempt = active[0]!;
-      const retryAfterMs = Math.max(0, oldestAttempt + PIN_WINDOW_MS - now);
-      return {
-        allowed: false,
-        remainingAttempts: 0,
-        retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
-      };
-    }
-
-    return {
-      allowed: true,
-      remainingAttempts: PIN_MAX_ATTEMPTS - active.length,
-      retryAfterSeconds: 0,
-    };
-  },
-
-  recordFailure(key: string, now = Date.now()): PinRateLimitStatus {
-    const active = getActiveTimestamps(key, now);
-    const updated = [...active, now];
-    failedAttemptsByKey.set(key, updated);
-
-    if (updated.length >= PIN_MAX_ATTEMPTS) {
-      const oldestAttempt = updated[0]!;
-      const retryAfterMs = Math.max(0, oldestAttempt + PIN_WINDOW_MS - now);
-      return {
-        allowed: false,
-        remainingAttempts: 0,
-        retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
-      };
-    }
-
-    return {
-      allowed: true,
-      remainingAttempts: PIN_MAX_ATTEMPTS - updated.length,
-      retryAfterSeconds: 0,
-    };
-  },
-
-  reset(key: string): void {
-    failedAttemptsByKey.delete(key);
-  },
-};

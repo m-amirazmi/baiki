@@ -1,6 +1,7 @@
 import { app } from "./app";
+import { env } from "./lib/env";
 
-app.listen(Number(process.env.PORT ?? 14000));
+app.listen(env.PORT);
 
 console.log(`Baiki API running at http://localhost:${app.server?.port}`);
 

@@ -1,0 +1,22 @@
+import { z } from "zod/v4";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().default(14000),
+  DATABASE_URL: z.string().min(1),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.url(),
+  ADMIN_ORIGIN: z.url().default("http://localhost:14100"),
+  COUNTER_ORIGIN: z.url().default("http://localhost:14200"),
+  TRACKER_ORIGIN: z.url().default("http://localhost:14300"),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  throw new Error(`Invalid environment configuration: ${z.prettifyError(parsed.error)}`);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === "production";
+export const allowedOrigins = [env.ADMIN_ORIGIN, env.COUNTER_ORIGIN, env.TRACKER_ORIGIN];
+export const authTrustedOrigins = [env.ADMIN_ORIGIN, env.COUNTER_ORIGIN];
