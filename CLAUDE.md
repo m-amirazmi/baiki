@@ -1,0 +1,286 @@
+# CLAUDE.md — Baiki POS End-to-End Build Blueprint
+
+> **Purpose:** Master execution specification for **Claude Code** (and `.claude/agents/*`) to build **Baiki POS** for **AfixGadget** from scratch (`Phase 0`) to production cutover (`Phase 5`).
+> **Execution Rule:** Execute strictly phase-by-phase (`0A → 0B → 0C → 1A → ... → 5D`). Build the backend API, shared schemas, and Eden Treaty types **first** (`Phases 0–4`). When starting the frontend (`Phase 5`), build **clean, unstyled atomic primitives in `packages/ui` first** (`Phase 5A-Pre`) before assembling pages—**do not** copy-paste monolithic 50KB JSX files from the legacy Next.js repo. Never advance to the next sub-phase until all **Done Criteria** and verification gates (`bun run typecheck`, `bun run lint`, `bun test`) pass with zero errors.
+
+---
+
+## 1. Subagent Orchestration & Quota Discipline (`.claude/agents/`)
+
+Three specialized subagents are configured under `.claude/agents/`. Invoke them **sequentially** (never in parallel) and run `/clear` in the parent session after each completed sub-phase:
+
+1. **`architect` (`opus`, read-only):** Invoke **only** before complex architectural milestones (`Phase 0A/0B` schema & workspace lock, `Phase 1` dual-layer auth & PIN guards, `Phase 3B` atomic `applyStockMovement`, and `Phase 4B/4C` POS checkout, voids & offline sync).
+2. **`builder` (`sonnet`, read/write):** Primary implementation engineer for `apps/*`, `packages/*`, atomic UI primitives, and integration test files (`*.test.ts`).
+3. **`schema-test-runner` (`haiku`, fast runner):** Runs `drizzle-kit generate/migrate`, maintains idempotent `packages/db/src/seed.ts`, and executes `bun run typecheck`, `bun run lint`, and `bun test`.
+
+---
+
+## 2. Legacy Reference Repository (`../afixgadget-baiki-legacy/`) — Selective Extraction Only
+
+The previous Next.js App Router repository (`../afixgadget-baiki-legacy/`) contains oversized monolithic workbench files (`50KB+`). **Do NOT copy-paste whole pages or monolithic workbenches** from it. Only extract domain specifications and isolated logic:
+
+- **Domain & Business Specs (Read-Only Reference):** `docs/baiki-pos-requirements.md`, `docs/workflow.md`, `docs/database.md`
+- **Seed Data Reference:** `db/seed.ts` (adapt to the 18-table single-tenant multi-branch schema in `packages/db`)
+- **Safe to Extract & Clean Up:**
+  - `modules/shared/language.tsx` (EN / BM translation keys—extract dictionary keys into `packages/shared`, keep types strict)
+  - `modules/repair/components/signature-pad.tsx` (isolated HTML5 `<canvas>` drawing logic for `packages/ui/src/signature-pad.tsx`)
+
+---
+
+## 3. System Context & Non-Negotiable Invariants
+
+- **Client & Domain:** Single-tenant, multi-branch smartphone repair intake, POS, serialized IMEI inventory, and public repair tracking system exclusively for **AfixGadget** (**4 branches across Terengganu**, currency `MYR`). Replaces Deepsky POS to eliminate stock-tally drift and enable real-time cross-branch stock visibility.
+- **Architectural Invariants (DO NOT VIOLATE):**
+  1. **Single-Tenant, Multi-Branch Partitioning:** Only **one** `shop_settings` row exists. Never add `tenant_id` or `shop_id` columns. Operational tables (`outlet_stock`, `stock_movements`, `repair_tickets`, `sales`, `users.outlet_id`) partition data by `outlet_id`.
+  2. **Taxonomy vs. Catalog Separation:** `categories`, `category_scopes`, `brands`, and `models` are purely visual device-picker entities (`zero` price or stock columns). Sellable products, spare parts, and labor services live in `catalog_items` (`RETAIL | PART | SERVICE`) so customer repair devices never collide with inventory.
+  3. **Atomic Stock & Money Mutations:** Every `STOCK_IN`, `SALE`, `REPAIR_PART`, `TRANSFER`, and `ADJUSTMENT` **must** execute through a single shared `applyStockMovement(tx, ...)` helper inside `db.transaction()`, updating `outlet_stock` (and `serialized_units.status` when serialized) while inserting an immutable `stock_movements` audit record. Never permit negative `outlet_stock` without an explicit owner-level override.
+  4. **Integer `sen` Money, UUIDv7 Keys & Frozen Snapshots:**
+     - Store all MYR monetary amounts as **integer `sen`** (`integer` column, e.g., `15000` = `RM 150.00`). Never use floating-point math.
+     - Generate all primary keys via **`Bun.randomUUIDv7()`** (time-sortable UUIDv7).
+     - Store all timestamps as UTC `timestamp(..., { withTimezone: true })`.
+     - Freeze `unit_price_sen` onto `sale_items` and `repair_ticket_items`, and freeze `shop_settings.tnc_content` onto `repair_tickets.tnc_snapshot` alongside `customer_signature` and `signed_at` at intake.
+  5. **Dual-Layer Branch & Staff Auth (Argon2id PIN):** Terminals bind to a branch via Better Auth (`owner`, `outlet_manager`, `technician`, `frontdesk`), while floor operators switch shifts in `<2s` via a 4-digit **Argon2id** PIN (`Bun.password.hash(pin)`). Every mutation records both `outletId` and `staffId`.
+  6. **End-to-End Type Safety (`zod/v4` + Eden Treaty):** Validate all inputs/outputs with `zod/v4` in `packages/shared`. `apps/api` exports `export type App = typeof app` with zero `any` leaks, consumed via `packages/api-client` (`@elysiajs/eden`).
+  7. **Strict UI Styling Exclusion (Headless/Unstyled First):** Build unstyled semantic HTML and functional state/hooks in `packages/ui` and `apps/*`. Do **not** add custom color palettes, Tailwind theme tokens, decorative CSS, or layout styling—visual styles will be supplied separately per screen.
+  8. **Modular Frontend Architecture & Strict TS:**
+     - Keep every React component **small and focused** (`< 200 lines` per file).
+     - All `tsconfig.json` files enforce `"strict": true` and `"strictNullChecks": true`.
+     - In TanStack Router (`src/routes/*.tsx`), export **only** `Route`; place page/layout components in `src/pages/` and `src/components/`.
+     - Zero Next.js imports (`next/link`, `next/navigation`, `next/image`, `"use client"`).
+  9. **No WhatsApp Business API / Job Queues in V1:** Customers scan an 80mm receipt QR (`/r/$trackingToken`) with zero login. Counter handoff uses a manual `wa.me` deep link + QR code modal pointing to `/t/$techToken`.
+
+---
+
+## 4. Monorepo Layout & Local Port Map
+
+```text
+baiki/
+├── apps/
+│   ├── api/                     # Bun + ElysiaJS Modular Monolith (:14000)
+│   ├── admin/                   # Online Remote Backoffice SPA (:14100)
+│   ├── counter/                 # Offline-First Floor PWA (:14200 — POS, Intake, History, PIN Lock, Dexie Outbox)
+│   └── tracker/                 # Zero-Install Mobile SPA (:14300 — /r/$trackingToken & /t/$techToken)
+├── packages/
+│   ├── db/                      # Drizzle ORM schema (18 tables), migrations & idempotent seed (@baiki/db)
+│   ├── shared/                  # Shared zod/v4 schemas, enums, sen formatters & EN/BM keys (@baiki/shared)
+│   ├── api-client/              # Typed Eden Treaty client wrapper (@baiki/api-client)
+│   └── ui/                      # Unstyled/headless logic primitives (@baiki/ui)
+├── .claude/
+│   └── agents/                  # architect.md, builder.md, schema-test-runner.md
+├── docker-compose.yml           # PostgreSQL 16 (:5432), Adminer (:8081), RustFS (:9000/:9001)
+├── turbo.json                   # Turborepo pipeline (dev, build, typecheck, lint, test)
+├── tsconfig.base.json           # Shared strict TypeScript config
+├── .env                         # Root environment variables (shared via Vite envDir: "../../")
+├── .env.example                 # Committed environment template
+├── .oxlintrc.json               # Oxlint rules
+└── package.json                 # Bun workspaces ("apps/*", "packages/*")
+```
+
+| Service                           | Port            | Env / Notes                                                        |
+| :-------------------------------- | :-------------- | :----------------------------------------------------------------- |
+| `apps/api` (`@baiki/api`)         | `14000`         | `/api/*`, Better Auth `/api/auth/*`, Scalar OpenAPI `/openapi`     |
+| `apps/admin` (`@baiki/admin`)     | `14100`         | `strictPort: true`, `envDir: "../../"`                             |
+| `apps/counter` (`@baiki/counter`) | `14200`         | `strictPort: true`, `envDir: "../../"`, Dexie offline cache/outbox |
+| `apps/tracker` (`@baiki/tracker`) | `14300`         | `strictPort: true`, `envDir: "../../"`                             |
+| PostgreSQL 16 (`baiki-db`)        | `5432`          | `postgres:16-alpine`                                               |
+| Adminer (`baiki-adminer`)         | `8081`          | Local DB inspection                                                |
+| RustFS (`baiki-storage`)          | `9000` / `9001` | S3 API (`:9000`) & Web Console (`:9001`)                           |
+
+---
+
+## 5. Root Configuration Specifications
+
+### `.env.example` & `.env`
+
+```env
+NODE_ENV=development
+PORT=14000
+DATABASE_URL=postgres://baiki:baiki_secret@localhost:5432/baiki_pos
+
+# Better Auth
+BETTER_AUTH_SECRET=replace-with-32-char-random-secret-key
+BETTER_AUTH_URL=http://localhost:14000
+
+# Frontend Origins & Vite Public Vars
+ADMIN_ORIGIN=http://localhost:14100
+COUNTER_ORIGIN=http://localhost:14200
+TRACKER_ORIGIN=http://localhost:14300
+VITE_API_URL=http://localhost:14000
+VITE_TRACKER_URL=http://localhost:14300
+
+# RustFS (S3-Compatible Object Storage)
+S3_ENDPOINT=http://localhost:9000
+S3_REGION=us-east-1
+S3_BUCKET=baiki-assets
+S3_ACCESS_KEY=rustfsadmin
+S3_SECRET_KEY=rustfsadmin
+```
+
+### `docker-compose.yml`
+
+Define three services: `postgres:16-alpine` on `5432` with persistent volume `pgdata`, `adminer` on `8081`, and `rustfs/rustfs:latest` on `9000:9000` & `9001:9001` with `RUSTFS_ACCESS_KEY=rustfsadmin`, `RUSTFS_SECRET_KEY=rustfsadmin`, and volume `rustfs_data`.
+
+---
+
+## 6. Database Schema Specification (18 Tables in `packages/db/src/schema/`)
+
+All primary keys use `uuid("id").primaryKey().$defaultFn(() => Bun.randomUUIDv7())`. All timestamps use `timestamp(..., { withTimezone: true })`. All money columns use `integer("..._sen")` storing MYR amounts in `sen` (`15000` = `RM 150.00`).
+
+1. **`shop.ts` (2 tables):**
+   - `shop_settings`: `id`, `shopName` (`"AfixGadget"`), `ssmNumber`, `phone`, `email`, `receiptHeader`, `receiptFooter`, `tncContent` (text), `currency` (`"MYR"`), `updatedAt`.
+   - `outlets`: `id`, `code` (unique, e.g. `"KT-HQ"`, `"DGN"`, `"KMM"`, `"BSU"`), `name`, `address`, `phone`, `isActive` (boolean), `createdAt`.
+2. **`auth.ts` (4 tables — Better Auth + Staff PIN fields):**
+   - `users`: `id`, `name`, `email` (unique), `emailVerified`, `image`, `role` (`"owner" | "outlet_manager" | "frontdesk" | "technician"`), `pinHash` (nullable text, Argon2id), `phone` (WhatsApp number, e.g. `"60123456789"`), `outletId` (FK `outlets.id`, nullable for owner), `status` (`"ACTIVE" | "INACTIVE"`), `createdAt`, `updatedAt`.
+   - `sessions`: `id`, `expiresAt`, `token` (unique), `ipAddress`, `userAgent`, `userId` (FK `users.id`), `createdAt`, `updatedAt`.
+   - `accounts`: `id`, `accountId`, `providerId`, `userId` (FK `users.id`), `accessToken`, `refreshToken`, `idToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt`, `scope`, `password`, `createdAt`, `updatedAt`.
+   - `verifications`: `id`, `identifier`, `value`, `expiresAt`, `createdAt`, `updatedAt`.
+3. **`taxonomy.ts` (4 tables — Pure Visual Picker, Zero Price/Stock):**
+   - `categories`: `id`, `name`, `slug` (unique), `imageKey` (nullable), `sortOrder`, `isActive`.
+   - `category_scopes`: `id`, `categoryId` (FK `categories.id`), `scope` (`"REPAIR" | "POS"`), unique index `(categoryId, scope)`.
+   - `brands`: `id`, `categoryId` (FK `categories.id`), `name`, `logoKey` (nullable), `sortOrder`, `isActive`.
+   - `models`: `id`, `brandId` (FK `brands.id`), `name`, `imageKey` (nullable), `sortOrder`, `isActive`.
+4. **`catalog.ts` (4 tables — Unified Inventory & Ledger):**
+   - `catalog_items`: `id`, `sku` (unique), `barcode` (nullable unique), `name`, `itemType` (`"RETAIL" | "PART" | "SERVICE"`), `categoryId` (nullable FK), `brandId` (nullable FK), `modelId` (nullable FK), `costPriceSen` (`integer`, default 0), `sellingPriceSen` (`integer`, default 0), `isSerialized` (boolean, default false), `trackStock` (boolean, true for `RETAIL`/`PART`, false for `SERVICE`), `lowStockThreshold` (integer, default 3), `imageKey` (nullable), `isActive`, `createdAt`, `updatedAt`.
+   - `outlet_stock`: `id`, `outletId` (FK `outlets.id`), `itemId` (FK `catalog_items.id`), `quantity` (integer, default 0), `updatedAt`, unique index `(outletId, itemId)`.
+   - `serialized_units`: `id`, `itemId` (FK `catalog_items.id`), `outletId` (FK `outlets.id`), `imeiOrSerial` (unique), `status` (`"IN_STOCK" | "RESERVED" | "SOLD" | "DEFECTIVE"`), `saleItemId` (nullable), `createdAt`.
+   - `stock_movements`: `id`, `outletId` (FK `outlets.id`), `itemId` (FK `catalog_items.id`), `movementType` (`"STOCK_IN" | "SALE" | "REPAIR_PART" | "TRANSFER" | "ADJUSTMENT"`), `quantityDelta` (integer, signed), `balanceAfter` (integer), `referenceType` (nullable text), `referenceId` (nullable uuid), `reason` (nullable text), `performedById` (FK `users.id`), `approvedById` (nullable FK `users.id`), `createdAt`.
+5. **`repair.ts` (5 tables — Customers, Tickets, Items, Attachments, Audit Logs):**
+   - `customers`: `id`, `name`, `phone` (unique, normalized digits), `email` (nullable), `notes` (nullable), `createdAt`, `updatedAt`.
+   - `repair_tickets`: `id`, `ticketNumber` (unique, `R-YYMM-XXXX`), `clientMutationId` (nullable unique text for offline idempotency), `outletId` (FK `outlets.id`), `customerId` (FK `customers.id`), `brandId` (nullable FK), `modelId` (nullable FK), `deviceLabel` (text fallback/custom), `imeiOrSerial` (nullable), `passcode` (nullable), `reportedIssue` (text), `diagnosticNotes` (nullable text), `status` (`"INTAKE" | "DIAGNOSING" | "WAITING_PARTS" | "IN_REPAIR" | "READY" | "COMPLETED" | "CANCELLED"`), `estimatedCostSen` (`integer`, default 0), `finalTotalSen` (`integer`, default 0), `depositPaidSen` (`integer`, default 0), `trackingToken` (unique random URL-safe string), `techToken` (unique random URL-safe string), `assignedTechId` (nullable FK `users.id`), `intakeById` (FK `users.id`), `customerSignature` (text base64 data URL), `signedAt` (timestamp), `tncSnapshot` (text), `saleId` (nullable uuid), `createdAt`, `updatedAt`.
+   - `repair_ticket_items`: `id`, `ticketId` (FK `repair_tickets.id`), `itemId` (FK `catalog_items.id`), `description` (text), `itemType` (`"PART" | "SERVICE"`), `quantity` (integer), `unitPriceSen` (`integer`), `lineTotalSen` (`integer`), `addedById` (FK `users.id`), `createdAt`.
+   - `repair_attachments`: `id`, `ticketId` (FK `repair_tickets.id`), `stage` (`"INTAKE" | "DIAGNOSTIC" | "AFTER_REPAIR"`), `objectKey` (text), `caption` (nullable text), `uploadedById` (nullable FK `users.id`), `createdAt`.
+   - `repair_status_logs`: `id`, `ticketId` (FK `repair_tickets.id`), `fromStatus` (nullable text), `toStatus` (text), `note` (nullable text), `changedById` (nullable FK `users.id`), `createdAt`.
+6. **`sales.ts` (2 tables — Unified POS Checkout):**
+   - `sales`: `id`, `receiptNumber` (unique, `S-YYMM-XXXX`), `clientMutationId` (nullable unique text for offline idempotency), `outletId` (FK `outlets.id`), `customerId` (nullable FK `customers.id`), `subtotalSen` (`integer`), `discountAmountSen` (`integer`, default 0), `discountApprovedById` (nullable FK `users.id`), `totalAmountSen` (`integer`), `paymentMethod` (`"CASH" | "CARD" | "QR_DUITNOW" | "TRANSFER" | "SPLIT"`), `amountTenderedSen` (`integer`), `changeGivenSen` (`integer`), `status` (`"COMPLETED" | "VOIDED"`), `voidReason` (nullable text), `voidApprovedById` (nullable FK `users.id`), `voidedAt` (nullable timestamp), `cashierId` (FK `users.id`), `createdAt`.
+   - `sale_items`: `id`, `saleId` (FK `sales.id`), `lineType` (`"RETAIL" | "SERVICE" | "REPAIR_TICKET"`), `itemId` (nullable FK `catalog_items.id`), `repairTicketId` (nullable FK `repair_tickets.id`), `serializedUnitId` (nullable FK `serialized_units.id`), `description` (text), `quantity` (integer), `unitPriceSen` (`integer`), `lineTotalSen` (`integer`).
+
+---
+
+## 7. Phased Execution Plan (Phase 0 → Phase 5)
+
+### Phase 0 — Turborepo, Packages (`db`, `shared`, `api-client`, `ui`) & Vertical Slice
+
+- **Phase 0A — Root Monorepo & Workspace Scaffold:**
+  - Invoke `architect` to lock workspace config (`package.json`, `turbo.json` with `dev`, `build`, `typecheck`, `lint`, `test`, `tsconfig.base.json`, `.oxlintrc.json`, `.env`, `.env.example`, `docker-compose.yml`).
+  - `builder` scaffolds `packages/db`, `packages/shared` (with `zod/v4` and `formatSen()`/`parseSen()`), `packages/api-client` (`createApiClient(baseUrl)` via `@elysiajs/eden`), `packages/ui`, `apps/api` (`:14000` with `@elysiajs/cors` + `@elysiajs/openapi`), and three React + Vite + TypeScript SPAs: `apps/admin` (`:14100`), `apps/counter` (`:14200`), and `apps/tracker` (`:14300`).
+  - Configure every Vite app with `envDir: "../../"`, `strictPort: true`, `@tanstack/router-plugin` (before `react()`), `src/routes/__root.tsx`, and `@tanstack/react-query`. Create `apps/tracker/src/routes/r.$trackingToken.tsx` and `apps/tracker/src/routes/t.$techToken.tsx`.
+  - **Done Criteria:** `docker compose up -d` starts Postgres, Adminer, and RustFS; `bun run dev` starts all 4 apps concurrently and `bun run typecheck` passes with zero errors.
+- **Phase 0B — Full 18-Table Drizzle Schema, Migration & Idempotent Seed (`packages/db`):**
+  - `builder` implements `packages/db/drizzle.config.ts` (reading `../../.env`), `packages/db/src/index.ts` (`postgres` client + `db` + `DbTx` type), all 6 schema files + `relations.ts` + `schema/index.ts`, and `packages/shared/src/schemas/*.ts` (`zod/v4` contracts).
+  - `schema-test-runner` runs `bunx drizzle-kit generate`, `bunx drizzle-kit migrate`, and builds/executes idempotent `packages/db/src/seed.ts` (`bun run db:seed`) seeding `shop_settings`, **4 Terengganu branches** (`KT-HQ` Kuala Terengganu HQ, `DGN` Dungun, `KMM` Kemaman, `BSU` Besut), 1 `owner` (`owner@afixgadget.my` / `Owner1234!`, PIN `1111`), 1 `outlet_manager` (PIN `2222`), 1 `frontdesk` at `KT-HQ` (PIN `3333`), 1 `technician` at `KT-HQ` with WhatsApp phone (`PIN 4444`), starter taxonomy, and sample catalog items + stock.
+  - **Done Criteria:** `drizzle-kit migrate` creates all 18 tables; running `bun run db:seed` twice succeeds idempotently.
+- **Phase 0C — Vertical Slice Verification:**
+  - `builder` implements `apps/api/src/modules/shop/` (`GET /api/outlets`) and renders live outlets in `apps/counter` via `@baiki/api-client` + `useQuery`.
+  - **Done Criteria:** `http://localhost:14200` displays all 4 Terengganu branches fetched from `:14000` with full Eden Treaty type inference.
+
+### Phase 1 — Auth, Counter PIN Switching & RBAC Guards
+
+- **Phase 1A — Better Auth & Argon2id 4-Digit PIN Security (`apps/api/src/lib/auth.ts`):**
+  - Invoke `architect` to review cookie security, terminal binding, and PIN lockout boundaries.
+  - `builder` configures `betterAuth` with `drizzleAdapter(db, { provider: "pg", schema, usePlural: true })`, `emailAndPassword`, custom user fields (`role`, `pinHash`, `phone`, `outletId`, `status`), and `Bun.randomUUIDv7()`.
+  - Implement `hashPin(pin)` / `verifyPin(pin, hash)` via `Bun.password` (**Argon2id** default) and an in-memory sliding-window rate limiter (`max 5 failed attempts per 60s` per terminal/token key).
+  - Mount `/api/auth/*` on `apps/api/src/index.ts` with credentialed CORS (`credentials: true`) for `:14100`, `:14200`, and `:14300`.
+  - **Done Criteria:** Owner email/password sign-in returns session cookie; PIN verification locks out for 60s after 5 bad attempts.
+- **Phase 1B — Terminal Binding, Shift PIN Switch & Staff CRUD (`apps/api/src/modules/auth/`):**
+  - `POST /api/auth/terminal/bind`: Verifies `owner` credentials and sets long-lived `HttpOnly` cookie `baiki_terminal_outlet` (`outletId`).
+  - `POST /api/auth/pin/unlock`: Requires valid `baiki_terminal_outlet`, verifies 4-digit PIN against active staff in that outlet (or `owner`), sets `HttpOnly` cookie `baiki_staff_session` (`staffId`, `outletId`), and returns active staff profile.
+  - `POST /api/auth/pin/lock` & `GET /api/auth/me`: Clears staff cookie (preserving terminal binding) and returns current terminal + active staff state.
+  - `/api/staff` CRUD (`GET`, `POST`, `PATCH /:id`, `PATCH /:id/pin`): Owner/manager endpoints to manage staff, outlet assignments, WhatsApp phone numbers, and Argon2id 4-digit PINs.
+  - **Done Criteria:** Counter terminal remains bound to `KT-HQ` across lock/unlock cycles while swapping between `frontdesk` (`3333`) and `technician` (`4444`).
+- **Phase 1C — Elysia RBAC Macros & Manager PIN Override (`apps/api/src/middleware/guards.ts`):**
+  - Implement reusable Elysia `.macro()` guards: `counterAuth` (resolves `outletId` + active `staff` from cookies), `adminAuth` (resolves Better Auth session for `owner` or `outlet_manager`), and `requireRole([...roles])`.
+  - Implement `verifyManagerPin(outletId, pin)` returning approving `managerId` (`owner` or `outlet_manager` for that outlet) or throwing HTTP `403`.
+  - `builder` writes `bun:test` tests for PIN rate limiting and RBAC guards; `schema-test-runner` runs `bun test` and `bun run typecheck`.
+  - **Done Criteria:** Unauthorized role calls return `403`; valid manager PIN returns `approvingStaff.id`; all auth tests pass.
+
+### Phase 2 — RustFS Storage, Shop Settings & Visual Taxonomy
+
+- **Phase 2A — RustFS S3 Presigned Uploads (`apps/api/src/lib/storage.ts` & `modules/storage/`):**
+  - Configure `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` targeting `S3_ENDPOINT` (`forcePathStyle: true`) and ensure `S3_BUCKET` exists on startup.
+  - `POST /api/storage/presign-upload` (validated via `zod/v4`): accepts `folder` (`taxonomy | catalog | repairs`), `contentType` (`image/*`), and `fileName`; returns `{ uploadUrl, objectKey, publicUrl }`.
+  - **Done Criteria:** Browser `PUT` to `uploadUrl` uploads an image to RustFS and resolves cleanly via `objectKey`.
+- **Phase 2B — Shop Settings, Outlets & Scoped Taxonomy (`modules/shop/`, `modules/taxonomy/`):**
+  - `GET /api/shop/settings` & `PATCH /api/shop/settings` (owner only: receipt header/footer, master `tncContent`).
+  - `GET /api/outlets`, `POST /api/outlets`, `PATCH /api/outlets/:id`.
+  - `GET /api/taxonomy/categories?scope=REPAIR|POS` returning nested active `brands` and `models`, plus admin CRUD routes for categories, scopes, brands, and models.
+  - **Done Criteria:** `GET /api/taxonomy/categories?scope=REPAIR` returns nested Apple/Samsung/Xiaomi brands and models.
+
+### Phase 3 — Catalog & Atomic Multi-Branch Inventory
+
+- **Phase 3A — Unified Catalog CRUD & Barcode/SKU Lookup (`modules/inventory/`):**
+  - `GET /api/inventory/items` (supports `?search=`, `?barcode=`, `?itemType=RETAIL|PART|SERVICE`, `?outletId=` including live stock counts per outlet).
+  - `POST /api/inventory/items` & `PATCH /api/inventory/items/:id`: Creates/updates `catalog_items` (prices in integer `sen`) and initializes `0`-quantity `outlet_stock` rows across all active outlets when `trackStock === true`.
+  - **Done Criteria:** Querying an exact `barcode` or `sku` returns the item with `sellingPriceSen`, `trackStock`, and branch stock levels.
+- **Phase 3B — Atomic `applyStockMovement` Engine & Multi-Branch Transfers:**
+  - Invoke `architect` to verify row locking, serialized IMEI transitions, and `409` conflict semantics.
+  - `builder` implements `applyStockMovement(tx, params)` in `modules/inventory/service.ts`:
+    - Locks/upserts `outlet_stock` row for `(outletId, itemId)` (`FOR UPDATE`).
+    - Computes `newBalance = currentQty + quantityDelta`. Throws HTTP `409` on negative stock unless explicit owner-approved `allowNegative` override is passed.
+    - Updates `outlet_stock.quantity` and inserts an immutable `stock_movements` audit record.
+  - Build endpoints: `GET /api/inventory/stock` (cross-branch matrix across all 4 branches), `POST /api/inventory/stock-in` (adds stock + optional IMEIs into `serialized_units`), `POST /api/inventory/transfer` (atomically deducts from `fromOutletId` and adds to `toOutletId` inside one `db.transaction()`), `POST /api/inventory/adjust` (requires `verifyManagerPin` + `reason`), and `GET /api/inventory/movements`.
+  - `builder` writes `bun:test` tests for atomic stock deductions, inter-branch transfers, and `409` insufficient-stock/IMEI conflicts; `schema-test-runner` runs `bun test`.
+  - **Done Criteria:** Transferring `3` units from `KT-HQ` to `DGN` atomically updates both branch balances and writes 2 balanced `TRANSFER` rows in `stock_movements`.
+
+### Phase 4 — Repair Workbench, History & Unified POS Checkout
+
+- **Phase 4A — Customer Upsert, Repair Intake & Searchable History (`modules/repair/`):**
+  - `GET /api/customers/lookup?phone=...` for instant repeat-customer autofill.
+  - `POST /api/repairs` (inside `db.transaction()`, idempotent via optional `clientMutationId`):
+    - Upserts customer by normalized `phone`.
+    - Generates sequential `ticketNumber` (`R-YYMM-0001`), cryptographically random `trackingToken` and `techToken`.
+    - Snapshots current `shop_settings.tncContent` into `tncSnapshot`, stores `customerSignature` + `signedAt`.
+    - Inserts initial `INTAKE` row in `repair_status_logs` and optional `INTAKE` photo keys in `repair_attachments`.
+  - `GET /api/repairs` (paginated Repair History, filterable by `outletId`, `status`, `search` across ticket number, customer name/phone, device, IMEI) & `GET /api/repairs/:id`.
+  - **Done Criteria:** Intake creates ticket with frozen `tncSnapshot`, `trackingToken`, and `techToken`, immediately queryable in `GET /api/repairs`.
+- **Phase 4B — Counter & Mobile Tech Workbench (`/t/$techToken`) + Public Tracker (`/r/$trackingToken`):**
+  - **Public Customer Endpoint:** `GET /api/public/repairs/:trackingToken` — returns **only** safe customer fields (`ticketNumber`, `outletName`, `deviceLabel`, `status`, `diagnosticNotes`, `estimatedCostSen`, `finalTotalSen`, `items`, `attachments`, `statusLogs`, `shopInfo`). **Strictly strips** `techToken`, `passcode`, internal `costPriceSen`, and staff PIN hashes.
+  - **PIN-Gated Tech Token Endpoints:**
+    - `POST /api/public/tech-tickets/:techToken/unlock` — verifies 4-digit PIN of any active technician/manager/owner (rate-limited) and sets scoped `HttpOnly` cookie `baiki_tech_session` bound to `ticketId` + `staffId`. Rejects if ticket status is `COMPLETED` or `CANCELLED`.
+    - `GET /api/public/tech-tickets/:techToken`, `PATCH .../status`, `POST .../attachments`, `POST .../items`, `DELETE .../items/:itemId` — allows updating diagnostic notes, advancing status (`DIAGNOSING → WAITING_PARTS → IN_REPAIR → READY`), uploading `DIAGNOSTIC` / `AFTER_REPAIR` photos to RustFS, and adding `PART` (atomically calling `applyStockMovement` with `-quantity` as `REPAIR_PART` on the ticket's `outletId`) or `SERVICE` items while recalculating `finalTotalSen` in integer `sen`.
+  - Mirror identical workbench mutations on authenticated counter routes (`/api/repairs/:id/*`).
+  - **Done Criteria:** Technician unlocks `/t/$techToken` with PIN `4444`, uploads an `AFTER_REPAIR` photo, adds a `PART` (decrementing `KT-HQ` stock), and sets status to `READY`.
+- **Phase 4C — Unified POS Checkout, Sales History & Manager-PIN Voids (`modules/sales/`):**
+  - Invoke `architect` to verify checkout transaction ordering, serialized IMEI locking, void reversals, and offline `clientMutationId` idempotency.
+  - `POST /api/sales` (inside `db.transaction()`, idempotent via optional `clientMutationId`):
+    - Accepts mixed cart lines: `RETAIL` items (with optional `serializedUnitId`), `SERVICE` items, and `REPAIR_TICKET` (`repairTicketId` in `READY` status, charging `finalTotalSen - depositPaidSen`).
+    - If `discountAmountSen > 0`, calls `verifyManagerPin(outletId, managerPin)` and stores `discountApprovedById`.
+    - Computes `subtotalSen`, `totalAmountSen`, and `changeGivenSen` in exact integer `sen`.
+    - Generates sequential `receiptNumber` (`S-YYMM-0001`), inserts `sales` + `sale_items`, calls `applyStockMovement` (`SALE`) for stock-tracked retail lines, marks `serialized_units` as `SOLD` (returning `409` if already sold), and transitions settled `repair_tickets` to `COMPLETED` (`saleId` linked, `statusLogs` updated).
+  - `GET /api/sales` (paginated Sales History) & `GET /api/sales/:id` (receipt reprint payload).
+  - `POST /api/sales/:id/void` (inside `db.transaction()`): Requires `verifyManagerPin`, marks sale `VOIDED`, reverses stock movements (`ADJUSTMENT` / restock), reverts `serialized_units` to `IN_STOCK`, and reverts settled repair tickets back to `READY`.
+  - `builder` writes `bun:test` tests for POS checkout, `409` duplicate IMEI/stock conflicts, `clientMutationId` idempotency, and voids; `schema-test-runner` runs `bun test`.
+  - **Done Criteria:** Checking out a `READY` repair ticket + 1 retail item marks the repair `COMPLETED`, deducts stock, and appears in `GET /api/sales`.
+
+### Phase 5 — Unstyled Atomic UI Components (`packages/ui`) & Frontend Apps (`counter`, `admin`, `tracker`)
+
+> **Frontend Build Principle:** Build **small, single-purpose, unstyled/headless UI primitives first** (`Phase 5A-Pre` in `packages/ui`), verify each component's props/states cleanly, and then compose them into thin pages (`< 200 lines` per file). **Do not** add Tailwind color palettes, theme tokens, or decorative CSS—visual styling will be supplied per screen later.
+
+- **Phase 5A-Pre — Unstyled Atomic Logic Primitives (`packages/ui/src/`):**
+  - Build small, semantic HTML + functional hook components (`< 150 lines` each) with strict TypeScript props:
+    - `PinPad.tsx`: 4-digit keypad + masked dot state + error/lockout countdown state.
+    - `FormField.tsx` / `CurrencyInput.tsx` / `PhoneInput.tsx`: Semantic label + error wrapper, integer `sen` (`RM`) input/formatter, and Malaysian phone normalizer (`601...`).
+    - `BarcodeScannerInput.tsx` & `useBarcodeScanner.ts`: Rapid HID wedge keystroke detector ending with `Enter`.
+    - `StatusBadge.tsx`: Semantic status indicator for repair stages and sale statuses.
+    - `SignaturePad.tsx`: HTML5 `<canvas>` signature pad with `Clear` button and base64 PNG export (extracted cleanly from legacy `signature-pad.tsx`).
+    - `PhotoUploader.tsx`: Presigned RustFS direct image uploader with camera capture (`accept="image/*" capture="environment"`), preview thumbnail, and stage tag (`INTAKE | DIAGNOSTIC | AFTER_REPAIR`).
+    - `ThermalReceipt80mm.tsx`: Semantic `@media print` 80mm receipt template supporting Repair Intake Tickets (with QR code for `/r/$trackingToken` + frozen T&C) and POS Sales Receipts.
+    - `ManagerPinModal.tsx`: Accessible `<dialog>` wrapping `PinPad.tsx` to capture an approving manager PIN.
+  - **Done Criteria:** All primitives in `packages/ui` pass `bun run typecheck` and `bun run lint` with zero decorative styling or Next.js imports.
+- **Phase 5A — `apps/counter` (`:14200`) Shell, Shift Lock, Repair Intake & Repair History:**
+  - Compose `CounterShell.tsx` + `PinLockOverlay.tsx` in `__root.tsx`, plus `bind.tsx` for one-time owner outlet binding.
+  - Compose `intake.tsx` from small step components (`DevicePickerStep.tsx`, `CustomerIssueStep.tsx`, `TermsSignatureStep.tsx`, `ThermalReceipt80mm.tsx`).
+  - Compose `repairs.tsx` from `RepairHistoryTable.tsx`, `RepairDetailDrawer.tsx`, and `WhatsappHandoffModal.tsx` (`wa.me` deep link + QR code for `/t/$techToken`).
+  - **Done Criteria:** Complete repair intake flow renders 80mm print view with QR and generates a valid `wa.me` technician handoff link.
+- **Phase 5B — `apps/counter` (`:14200`) Unified POS, Sales History & Dexie Offline Outbox:**
+  - Compose `index.tsx` (Unified POS) from `CatalogGrid.tsx` (with `CrossBranchStockDrawer.tsx` across all 4 Terengganu branches), `ReadyRepairsModal.tsx`, `PosCartPanel.tsx`, and `ThermalReceipt80mm.tsx`.
+  - Compose `sales.tsx` from `SalesHistoryTable.tsx`, `SaleDetailDrawer.tsx`, and `ManagerPinModal.tsx` void flow.
+  - Configure Dexie (`dexie`) IndexedDB catalog/taxonomy cache + idempotent `clientMutationId` offline sync outbox for offline-resilient intake and POS checkout.
+  - **Done Criteria:** Scanning a barcode adds item to cart; settling a mixed cart prints an 80mm receipt; offline mutations replay idempotently via `clientMutationId`.
+- **Phase 5C — `apps/admin` (`:14100`) Backoffice & `apps/tracker` (`:14300`) Mobile SPA:**
+  - **`apps/admin`:** `login.tsx` (unbound Better Auth login), `inventory.tsx` (`StockMatrixTable.tsx`, `StockInModal.tsx`, `TransferStockModal.tsx`, `StockAdjustmentModal.tsx`, `MovementLedgerTable.tsx`), `catalog.tsx` (`CatalogItemFormModal.tsx` + `TaxonomyManager.tsx`), `staff.tsx` (`StaffTable.tsx` + `StaffFormModal.tsx`), and `settings.tsx` (`OutletFormModal.tsx` + `ShopSettingsForm.tsx`).
+  - **`apps/tracker`:** `r.$trackingToken.tsx` (`RepairStatusStepper.tsx`, `RepairCostBreakdown.tsx`, `RepairPhotoGallery.tsx`) and `t.$techToken.tsx` (`PinPad.tsx` unlock + `TechTicketWorkbench.tsx`).
+  - **Done Criteria:** All routes in `admin` and `tracker` build cleanly (`bun run build`) and pass end-to-end flows.
+- **Phase 5D — Deepsky CSV Importer & Singapore VPS Production Cutover:**
+  - Create `apps/api/src/scripts/import-deepsky.ts` (idempotent CLI script accepting `--file` and `--outlet` to parse Deepsky POS CSV exports, convert RM prices to integer `sen`, upsert `catalog_items`, and set initial `outlet_stock` via `applyStockMovement`).
+  - Create `Dockerfile` (using `turbo prune api --docker` on `oven/bun:1`) and `Caddyfile` for Singapore VPS reverse proxying (`api.afixgadget.my → :14000`, `admin.afixgadget.my`, `pos.afixgadget.my`, `track.afixgadget.my`) with automatic TLS, PostgreSQL 16, and RustFS.
+  - **Done Criteria:** `bun run typecheck`, `bun run lint`, `bun test`, and `bun run build` pass across all workspaces with zero errors.
