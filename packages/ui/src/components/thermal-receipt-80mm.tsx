@@ -1,4 +1,5 @@
 import { cn } from "../lib/utils";
+import { BrandLogo } from "./brand-logo";
 import { RepairIntakeBody } from "./receipt/repair-intake-body";
 import { ReceiptRule } from "./receipt/receipt-row";
 import { SaleBody } from "./receipt/sale-body";
@@ -36,6 +37,7 @@ export function ThermalReceipt80mm({
       className={cn("w-[80mm] bg-white p-[2mm] font-mono text-xs leading-snug tracking-normal text-black", className)}
     >
       <div className="text-center">
+        <BrandLogo variant="black" alt={shop.shopName} className="mx-auto mb-1 h-12" />
         <p className="text-base font-bold">{shop.shopName}</p>
         <p>{outletName}</p>
         {shop.ssmNumber ? <p>SSM {shop.ssmNumber}</p> : null}

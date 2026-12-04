@@ -44,6 +44,7 @@ export * from "./components/stepper-tabs";
 export * from "./components/segmented-toggle";
 export * from "./components/status-chip";
 export * from "./components/connection-indicator";
+export * from "./components/brand-logo";
 
 // domain primitives
 export * from "./components/form-field";

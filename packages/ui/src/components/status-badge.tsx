@@ -9,8 +9,8 @@ const statusClass: Record<AnyStatus, string> = {
   DIAGNOSING: "border-ring text-foreground",
   WAITING_PARTS: "border-transparent bg-accent text-accent-foreground",
   IN_REPAIR: "border-transparent bg-primary text-primary-foreground",
-  READY: "border-transparent bg-chart-3 text-background",
-  COMPLETED: "border-chart-3 text-foreground",
+  READY: "border-transparent bg-success text-success-foreground",
+  COMPLETED: "border-success text-foreground",
   CANCELLED: "border-transparent bg-destructive text-destructive-foreground",
   VOIDED: "border-transparent bg-destructive text-destructive-foreground",
 };

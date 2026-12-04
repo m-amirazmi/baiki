@@ -1,9 +1,11 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { CheckIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export interface SelectableTileProps extends Omit<ComponentProps<"button">, "title"> {
   icon?: ReactNode;
+  /** Image URL shown in the icon box. Falls back to `icon` when empty or if it fails to load. */
+  imageSrc?: string | null;
   title: ReactNode;
   subtitle?: ReactNode;
   selected?: boolean;
@@ -12,6 +14,7 @@ export interface SelectableTileProps extends Omit<ComponentProps<"button">, "tit
 /** Large tap target picker. Prefer over radios/selects for 12 options or fewer. */
 export function SelectableTile({
   icon,
+  imageSrc,
   title,
   subtitle,
   selected = false,
@@ -19,6 +22,8 @@ export function SelectableTile({
   type = "button",
   ...props
 }: SelectableTileProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(imageSrc) && imageSrc !== failedSrc;
   return (
     <button
       type={type}
@@ -31,8 +36,20 @@ export function SelectableTile({
       )}
       {...props}
     >
-      {icon ? (
-        <span className="flex size-12 shrink-0 items-center justify-center border bg-field [&_svg]:size-6">{icon}</span>
+      {showImage || icon ? (
+        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden border bg-field [&_svg]:size-6">
+          {showImage ? (
+            <img
+              src={imageSrc ?? undefined}
+              alt=""
+              loading="lazy"
+              className="size-full object-contain"
+              onError={() => setFailedSrc(imageSrc ?? null)}
+            />
+          ) : (
+            icon
+          )}
+        </span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-base font-bold uppercase tracking-tight">{title}</span>

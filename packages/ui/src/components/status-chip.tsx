@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 const dotVariants = cva("inline-block size-2 shrink-0", {
   variants: {
     tone: {
-      ok: "bg-chart-3",
+      ok: "bg-success",
       attention: "bg-ring",
       error: "bg-destructive",
       neutral: "bg-muted-foreground",

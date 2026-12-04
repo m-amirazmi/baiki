@@ -135,6 +135,7 @@ This is the owner-supplied theme with these fixes applied:
 
 - Removed the duplicate `--font-heading` and the circular self-references (`--tracking-normal`, `--spacing`, `--letter-spacing`) from `@theme inline`.
 - Added `--field`, `--field-foreground` and `--control-h`.
+- Added the semantic `--success` / `--success-foreground` token (light + dark). Use it for "ok" states (`StatusChip` tone `ok`, `ConnectionIndicator`) instead of `chart-3`.
 - Added the autofill override and touch defaults.
 - Generalised the print selectors to `[data-print="receipt-80mm"]`.
 
@@ -185,6 +186,8 @@ This is the owner-supplied theme with these fixes applied:
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-success-foreground: var(--success-foreground);
+  --color-success: var(--success);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -242,6 +245,8 @@ This is the owner-supplied theme with these fixes applied:
   --border: #d4d4d8;
   --input: #d4d4d8;
   --ring: oklch(0.78 0.16 85);
+  --success: #15803d;
+  --success-foreground: #ffffff;
   --chart-1: #b38f00;
   --chart-2: #1d4ed8;
   --chart-3: #0f766e;
@@ -290,6 +295,8 @@ This is the owner-supplied theme with these fixes applied:
   --border: #303036;
   --input: #303036;
   --ring: #ffd100;
+  --success: #22c55e;
+  --success-foreground: #052e16;
   --chart-1: #ffd100;
   --chart-2: #60a5fa;
   --chart-3: #2dd4bf;
