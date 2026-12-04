@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Button, EmptyState, ThermalReceipt80mm, type ReceiptShopInfo } from "@baiki/ui";
+import { MessageCircleIcon, PlusIcon, PrinterIcon } from "lucide-react";
+import { counterDb } from "../../lib/db";
+import { trackerUrl } from "../../lib/format";
+import { OutboxStateChip } from "../outbox-state-chip";
+import type { HandoffTarget } from "../../lib/whatsapp";
+import { WhatsappHandoffModal } from "../whatsapp-handoff-modal";
+
+interface IntakeReceiptViewProps {
+  clientMutationId: string;
+  shop: ReceiptShopInfo;
+  onNewIntake: () => void;
+}
+
+/** Prints from the local outbox row, so it works offline. Server numbers/tokens appear once synced. */
+export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: IntakeReceiptViewProps) {
+  const entry = useLiveQuery(() => counterDb.outbox.get(clientMutationId), [clientMutationId]);
+  const [handoff, setHandoff] = useState<HandoffTarget | null>(null);
+  if (!entry) return <EmptyState>Loading receipt...</EmptyState>;
+
+  const { receipt, result } = entry;
+  const synced = entry.status === "SYNCED" && result !== null;
+  const trackingUrl = synced ? trackerUrl("r", result.trackingToken) : trackerUrl("r", "pending");
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 md:p-6">
+      <header className="afix-accent-bar flex flex-col gap-3 border bg-card p-5">
+        <h1 className="text-2xl font-extrabold uppercase tracking-tight">Ticket created</h1>
+        <OutboxStateChip entry={entry} />
+        {!synced ? (
+          <p className="text-sm text-muted-foreground">
+            Saved on this device. The ticket number and tracking QR are finalised once it syncs.
+          </p>
+        ) : null}
+      </header>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <Button type="button" onClick={() => window.print()}>
+          <PrinterIcon />
+          Print 80mm ticket
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!synced}
+          onClick={() =>
+            result &&
+            setHandoff({
+              techToken: result.techToken,
+              ticketNumber: result.ticketNumber,
+              deviceLabel: receipt.deviceLabel,
+              techName: receipt.techName,
+              techPhone: receipt.techPhone,
+            })
+          }
+        >
+          <MessageCircleIcon />
+          Technician handoff
+        </Button>
+        <Button type="button" variant="outline" onClick={onNewIntake}>
+          <PlusIcon />
+          New intake
+        </Button>
+      </div>
+      {!synced ? (
+        <p className="text-sm text-muted-foreground print:hidden">Technician handoff is available once the ticket syncs.</p>
+      ) : null}
+      <div className="overflow-x-auto">
+        <ThermalReceipt80mm
+          shop={shop}
+          outletName={receipt.outletName}
+          createdAt={new Date(entry.createdAt)}
+          pendingSync={!synced}
+          data={{
+            kind: "REPAIR_INTAKE",
+            ticketNumber: result?.ticketNumber ?? entry.provisionalNumber,
+            customerName: receipt.customerName,
+            customerPhone: receipt.customerPhone,
+            deviceLabel: receipt.deviceLabel,
+            imeiOrSerial: receipt.imeiOrSerial,
+            reportedIssue: receipt.reportedIssue,
+            estimatedCostSen: receipt.estimatedCostSen,
+            depositPaidSen: receipt.depositPaidSen,
+            trackingUrl,
+            tncSnapshot: receipt.tncSnapshot,
+            signatureDataUrl: entry.payload.customerSignature,
+          }}
+        />
+      </div>
+      <WhatsappHandoffModal target={handoff} onOpenChange={(open) => (open ? undefined : setHandoff(null))} />
+    </div>
+  );
+}
