@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `c529ec3`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E) and Phase 5A.2 (EN/MS i18n) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `f4db05c`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n) and Phase 5A.3 (offline-safe tracking QR) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -149,7 +149,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
   - Open items (triaged 2026-12-05):
     - Not yet browser-verified: the full intake flow, 80mm print, WhatsApp handoff, offline outbox replay and PWA install. Moves to **5A.1**.
     - No EN/MS i18n. Moves to **5A.2**.
-    - Offline receipt QR points to `/r/pending` until sync. Moves to **5A.3** (architect). WhatsApp handoff staying disabled until sync is correct: `techToken` is server-only.
+    - ~~Offline receipt QR points to `/r/pending` until sync~~. Resolved in **5A.3**. WhatsApp handoff stays disabled until sync: `techToken` is server-only.
     - Bind diagonal panel, category/brand images, `1 brands` plural, phone header badge truncation and placeholder PWA icons move to **5A.1**. Real icons need an owner-supplied logo.
     - No tests for `GET /api/counter/technicians` or `assignedTechId`. Moves to **5A.1**.
     - Closed, no action:
@@ -174,7 +174,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - E2E leaves `E2E…` tickets and customers in the DB.
     - Admin and tracker react chunk is 431 kB, near the 500 kB limit.
     - Unconfirmed: whether TanStack Query resumes cleanly right after a real offline-to-online transition.
-    - Offline receipt QR still points to `/r/pending`. Moves to **5A.3**.
+    - ~~Offline receipt QR still points to `/r/pending`~~. Resolved in **5A.3**.
   - Chromium is installed locally; on WSL it needs `libnss3 libnspr4 libasound2t64`.
   - Branding assets: `packages/ui/src/assets/brand/afixgadget-logo{,-black,-white}.png` (owner logo, trimmed).
 - [x] **5A.2** EN/MS i18n (`packages/shared` dictionary, `useT`, counter strings, receipt labels). `14e7a59`, `d087396`, `c610994`, `e39ac23`, `0935493`, `c529ec3`
@@ -190,7 +190,18 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - `scripts/` is not covered by typecheck, and it imports the shared i18n files by relative path.
     - E2E locale toggle is exercised at desktop width only.
     - Admin and tracker scaffold strings are not translated (wrap only).
-- [ ] **5A.3** Offline-safe repair tracking QR (architect-gated)
+- [x] **5A.3** Offline-safe repair tracking QR (architect-gated). `45f46c6`, `7e2efb3`, `4bff8c7`, `ce1a423`, `f4db05c`
+  - Shared: `packages/shared/src/tokens.ts` with `REPAIR_TOKEN_REGEX` (32-char base64url, 192 bits), `generateRepairToken()` (browser and Bun), `clientTrackingTokenSchema` (rejects tokens with fewer than 12 distinct chars), `TRACKING_TOKEN_CONFLICT`. `createRepairSchema` takes an optional `trackingToken`. `techToken` stays server-only.
+  - i18n: `track.*` namespace (MS flagged for native review). `intake.savedOnDevice` updated, `intake.reprintRequired` added.
+  - API: `POST /api/repairs` accepts the client token. Replay by `clientMutationId` wins (200 with stored token). A unique violation on either constraint re-checks replay first, else `409 TRACKING_TOKEN_CONFLICT`. Error responses send `cache-control: no-store`. Public unknown token stays `404 REPAIR_NOT_FOUND`, malformed `400`. If a server-generated tracking token hits the unique index, the server retries once with a fresh token (`insertWithServerTokenRetry` in `repair/service.ts`). A concurrency test covers 5 posts sharing one client token: one 201, four 409 `TRACKING_TOKEN_CONFLICT`, one row.
+  - Counter: token generated at intake, before print. Receipt QR uses it online and offline. `/r/pending` removed. Dexie `version(2)` adds `reprintRequired` and backfills tokens on unsynced rows. `apps/counter/src/lib/outbox-policy.ts` (pure `classifyReplayError` and `needsReprint`, 5 tests in `outbox-policy.test.ts`) regenerates the token on 409 up to `MAX_TOKEN_REGENERATIONS = 3`, tracked in the optional Dexie field `tokenRegenerations`. After that the row moves to FAILED. The outbox shows a `reprint-required` notice. `apps/counter` now has a `test` script.
+  - Tracker: `repair-tracking-page.tsx` with invalid (local regex, no fetch), loading, syncing (polls every 15s, "Check again"), error and found states. Polling stops after a 10-minute window and shows `track.syncingStale` (EN/MS). Full layout remains in 5C.
+  - Verification (run 2026-12-05 by `schema-test-runner`, not re-run here): `db:migrate` ok; `db:seed` ran twice idempotently; `typecheck` 8/8; `lint` clean (run with `--force`); root `bun test` 255 pass / 0 fail (35 files); `apps/counter` `bun test` 5 pass. Earlier caller report, not re-run: `build` 4/4 with no chunk warnings; `test:e2e:all` passed in EN and MS. `test:e2e` needs the tracker on `:14300`.
+  - Open items:
+    - Reprint notice uses `border-primary` because no warning token exists.
+    - New MS strings need native review.
+    - E2E service worker and manifest checks only warn on the dev server. They need `vite preview` and `E2E_REQUIRE_SW=1`.
+    - Per-commit builds were not verified individually.
 - [ ] **5B** Counter unified POS, sales history & Dexie outbox
   - Not started.
 - [ ] **5C** Admin backoffice & tracker mobile SPA
@@ -200,7 +211,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5A.3 - Offline-safe repair tracking QR (`apps/api`, `packages/shared`, `apps/counter`).** Spec is in `CLAUDE.md` §7.
+**5B - Counter unified POS, sales history & Dexie outbox (`apps/counter`).** Spec is in `CLAUDE.md` §7.
 Architect-gated: invoke `architect` first, then `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
 
-Then 5B (architect-gated). i18n is in place, so the POS screens use `t()` from the start.
+POS screens use `t()` from the start (i18n is in place). Reuse the 5A.3 outbox and `clientMutationId` pattern for checkout.
