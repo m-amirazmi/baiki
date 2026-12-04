@@ -6,6 +6,6 @@ export async function listActiveOutlets() {
   return db
     .select()
     .from(outlets)
-    .where(eq(outlets.status, "ACTIVE"))
+    .where(eq(outlets.isActive, true))
     .orderBy(asc(outlets.createdAt));
 }
