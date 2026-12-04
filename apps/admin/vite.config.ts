@@ -10,4 +10,8 @@ export default defineConfig({
     port: 14100,
     strictPort: true,
   },
+  preview: {
+    port: 14100,
+    strictPort: true,
+  },
 });
