@@ -6,7 +6,12 @@ import { ThemeProvider } from "@baiki/ui";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: "offlineFirst", retry: 1 },
+    mutations: { networkMode: "offlineFirst" },
+  },
+});
 const router = createRouter({
   routeTree,
   context: { queryClient },
