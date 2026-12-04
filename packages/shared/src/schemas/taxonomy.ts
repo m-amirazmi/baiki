@@ -64,3 +64,25 @@ export const categoryTreeSchema = z.object({
   brands: z.array(brandNodeSchema),
 });
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
+
+export const scopeParamsSchema = z.object({ id: uuidSchema, scope: taxonomyScopeSchema });
+
+export const brandSchema = z.object({
+  id: uuidSchema,
+  categoryId: uuidSchema,
+  name: z.string(),
+  logoKey: z.string().nullable(),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+});
+export type BrandDto = z.infer<typeof brandSchema>;
+
+export const modelSchema = z.object({
+  id: uuidSchema,
+  brandId: uuidSchema,
+  name: z.string(),
+  imageKey: z.string().nullable(),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+});
+export type ModelDto = z.infer<typeof modelSchema>;

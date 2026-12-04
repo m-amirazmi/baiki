@@ -1,7 +1,8 @@
 import { z } from "zod/v4";
-import { ITEM_TYPES } from "../enums";
+import { ITEM_TYPES, SERIALIZED_STATUSES, STOCK_MOVEMENT_TYPES } from "../enums";
 import {
   nullableTrimmed,
+  paginatedSchema,
   paginationQuerySchema,
   pinSchema,
   qtySchema,
@@ -32,6 +33,18 @@ export const catalogItemSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type CatalogItemDto = z.infer<typeof catalogItemSchema>;
+
+export const itemStockLevelSchema = z.object({
+  outletId: uuidSchema,
+  outletCode: z.string(),
+  outletName: z.string(),
+  quantity: z.number().int(),
+});
+export type ItemStockLevel = z.infer<typeof itemStockLevelSchema>;
+
+/** Catalog item plus live per-outlet stock (empty when the item does not track stock). */
+export const inventoryItemSchema = catalogItemSchema.extend({ stock: z.array(itemStockLevelSchema) });
+export type InventoryItemDto = z.infer<typeof inventoryItemSchema>;
 
 const catalogItemBase = z.object({
   sku: z.string().trim().min(1),
@@ -87,7 +100,13 @@ export const inventoryItemsQuerySchema = z.object({
 });
 export type InventoryItemsQuery = z.infer<typeof inventoryItemsQuerySchema>;
 
-const imeiSchema = z.string().trim().min(5).max(32);
+export const imeiSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9-]{5,32}$/, "IMEI/serial must be 5-32 chars of A-Z, 0-9 or -");
+
+const isUnique = (list: readonly string[]) => new Set(list).size === list.length;
 
 export const stockInSchema = z
   .object({
@@ -97,7 +116,7 @@ export const stockInSchema = z
     imeis: z.array(imeiSchema).optional(),
     reason: nullableTrimmed.optional(),
   })
-  .refine((v) => !v.imeis || new Set(v.imeis).size === v.imeis.length, {
+  .refine((v) => !v.imeis || isUnique(v.imeis), {
     path: ["imeis"],
     message: "Duplicate IMEI/serial values",
   })
@@ -114,25 +133,149 @@ export const transferSchema = z
     itemId: uuidSchema,
     quantity: qtySchema,
     serializedUnitIds: z.array(uuidSchema).optional(),
+    reason: nullableTrimmed.optional(),
   })
   .refine((v) => v.fromOutletId !== v.toOutletId, {
     path: ["toOutletId"],
     message: "Source and destination outlets must differ",
+  })
+  .refine((v) => !v.serializedUnitIds || isUnique(v.serializedUnitIds), {
+    path: ["serializedUnitIds"],
+    message: "Duplicate serialized unit ids",
+  })
+  .refine((v) => !v.serializedUnitIds || v.serializedUnitIds.length === v.quantity, {
+    path: ["serializedUnitIds"],
+    message: "Serialized unit count must equal quantity",
   });
 export type TransferInput = z.infer<typeof transferSchema>;
 
-export const adjustSchema = z.object({
-  outletId: uuidSchema,
-  itemId: uuidSchema,
-  quantityDelta: signedQtySchema,
-  reason: z.string().trim().min(3),
-  managerPin: pinSchema,
-  allowNegative: z.boolean().optional(),
-});
+export const adjustSchema = z
+  .object({
+    outletId: uuidSchema,
+    itemId: uuidSchema,
+    quantityDelta: signedQtySchema,
+    reason: z.string().trim().min(3).max(500),
+    managerPin: pinSchema,
+    allowNegative: z.boolean().optional(),
+    imeis: z.array(imeiSchema).optional(),
+    serializedUnitIds: z.array(uuidSchema).optional(),
+  })
+  .refine((v) => !(v.imeis && v.serializedUnitIds), {
+    path: ["imeis"],
+    message: "Provide either imeis or serializedUnitIds, not both",
+  })
+  .refine((v) => !v.imeis || v.quantityDelta > 0, {
+    path: ["imeis"],
+    message: "imeis are only allowed when quantityDelta is positive",
+  })
+  .refine((v) => !v.imeis || isUnique(v.imeis), { path: ["imeis"], message: "Duplicate IMEI/serial values" })
+  .refine((v) => !v.serializedUnitIds || isUnique(v.serializedUnitIds), {
+    path: ["serializedUnitIds"],
+    message: "Duplicate serialized unit ids",
+  })
+  .refine((v) => !v.imeis || v.imeis.length === Math.abs(v.quantityDelta), {
+    path: ["imeis"],
+    message: "IMEI count must equal quantity",
+  })
+  .refine((v) => !v.serializedUnitIds || v.serializedUnitIds.length === Math.abs(v.quantityDelta), {
+    path: ["serializedUnitIds"],
+    message: "Serialized unit count must equal quantity",
+  });
 export type AdjustInput = z.infer<typeof adjustSchema>;
+
+export const movementTypeSchema = z.enum(STOCK_MOVEMENT_TYPES);
 
 export const movementsQuerySchema = paginationQuerySchema.extend({
   outletId: uuidSchema.optional(),
   itemId: uuidSchema.optional(),
+  movementType: movementTypeSchema.optional(),
+  referenceType: z.string().trim().min(1).optional(),
+  referenceId: uuidSchema.optional(),
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
 });
 export type MovementsQuery = z.infer<typeof movementsQuerySchema>;
+
+export const stockMatrixQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).optional(),
+  itemType: z.enum(["RETAIL", "PART"]).optional(),
+  itemId: uuidSchema.optional(),
+  lowStockOnly: z.stringbool().optional(),
+});
+export type StockMatrixQuery = z.infer<typeof stockMatrixQuerySchema>;
+
+export const serializedUnitSchema = z.object({
+  id: uuidSchema,
+  itemId: uuidSchema,
+  outletId: uuidSchema,
+  imeiOrSerial: z.string(),
+  status: z.enum(SERIALIZED_STATUSES),
+  saleItemId: uuidSchema.nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type SerializedUnitDto = z.infer<typeof serializedUnitSchema>;
+
+export const stockMovementSchema = z.object({
+  id: uuidSchema,
+  outletId: uuidSchema,
+  itemId: uuidSchema,
+  movementType: movementTypeSchema,
+  quantityDelta: z.number().int(),
+  balanceAfter: z.number().int(),
+  referenceType: z.string().nullable(),
+  referenceId: uuidSchema.nullable(),
+  reason: z.string().nullable(),
+  performedById: uuidSchema,
+  approvedById: uuidSchema.nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type StockMovementDto = z.infer<typeof stockMovementSchema>;
+
+export const stockMovementListItemSchema = stockMovementSchema.extend({
+  outletCode: z.string(),
+  itemSku: z.string(),
+  itemName: z.string(),
+  performedByName: z.string(),
+  approvedByName: z.string().nullable(),
+});
+export type StockMovementListItem = z.infer<typeof stockMovementListItemSchema>;
+
+export const movementsPageSchema = paginatedSchema(stockMovementListItemSchema);
+export type MovementsPage = z.infer<typeof movementsPageSchema>;
+
+export const stockInResultSchema = z.object({
+  movement: stockMovementSchema,
+  serializedUnits: z.array(serializedUnitSchema),
+});
+export type StockInResult = z.infer<typeof stockInResultSchema>;
+
+export const transferResultSchema = z.object({
+  transferId: uuidSchema,
+  out: stockMovementSchema,
+  in: stockMovementSchema,
+  serializedUnitIds: z.array(uuidSchema),
+});
+export type TransferResult = z.infer<typeof transferResultSchema>;
+
+export const adjustResultSchema = stockInResultSchema;
+export type AdjustResult = StockInResult;
+
+export const stockMatrixSchema = z.object({
+  outlets: z.array(z.object({ id: uuidSchema, code: z.string(), name: z.string() })),
+  rows: z.array(
+    z.object({
+      itemId: uuidSchema,
+      sku: z.string(),
+      name: z.string(),
+      itemType: itemTypeSchema,
+      isSerialized: z.boolean(),
+      lowStockThreshold: z.number().int(),
+      levels: z.array(z.object({ outletId: uuidSchema, quantity: z.number().int() })),
+      total: z.number().int(),
+    }),
+  ),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+});
+export type StockMatrix = z.infer<typeof stockMatrixSchema>;

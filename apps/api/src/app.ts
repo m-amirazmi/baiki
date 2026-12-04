@@ -7,7 +7,12 @@ import { allowedOrigins } from "./lib/env";
 import { errorHandler } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
 import { staffRoutes } from "./modules/staff/routes";
+import { storageRoutes } from "./modules/storage/routes";
+import { inventoryRoutes } from "./modules/inventory/routes";
+import { repairPublicRoutes } from "./modules/repair/public-routes";
+import { repairRoutes } from "./modules/repair/routes";
 import { shopRoutes } from "./modules/shop/routes";
+import { taxonomyRoutes } from "./modules/taxonomy/routes";
 
 export const app = new Elysia()
   .use(errorHandler)
@@ -38,6 +43,15 @@ export const app = new Elysia()
     detail: { hide: true },
   })
   .get("/api/health", () => ({ status: "ok" as const }))
-  .group("/api", (api) => api.use(shopRoutes).use(staffRoutes));
+  .group("/api", (api) =>
+    api
+      .use(shopRoutes)
+      .use(inventoryRoutes)
+      .use(repairRoutes)
+      .use(repairPublicRoutes)
+      .use(staffRoutes)
+      .use(storageRoutes)
+      .use(taxonomyRoutes),
+  );
 
 export type App = typeof app;

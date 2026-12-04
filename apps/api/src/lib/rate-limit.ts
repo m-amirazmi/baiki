@@ -4,6 +4,7 @@
  * Key formats:
  *   pin:terminal:<terminalId> counter shift unlock
  *   pin:tech:<techToken>      tech workbench unlock
+ *   pin:tech-ip:<ip>          tech workbench unlock per client IP (techIpRateLimiter)
  *   pin:manager:<outletId>    manager PIN override
  *   pinset:actor:<userId>     staff PIN set/create by an admin actor
  *   bind:ip:<ip>              terminal bind per client IP (credentialRateLimiter)
@@ -93,8 +94,11 @@ export function createPinRateLimiter(options: PinRateLimiterOptions = {}) {
 export const pinRateLimiter = createPinRateLimiter();
 export const credentialRateLimiter = createPinRateLimiter({ maxAttempts: 5, windowMs: 60_000, lockoutMs: 300_000 });
 
+export const techIpRateLimiter = createPinRateLimiter({ maxAttempts: 20, windowMs: 60_000, lockoutMs: 300_000 });
+
 const timer = setInterval(() => {
   pinRateLimiter.sweep();
   credentialRateLimiter.sweep();
+  techIpRateLimiter.sweep();
 }, 60_000);
 timer.unref();

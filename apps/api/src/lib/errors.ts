@@ -1,11 +1,19 @@
 import { Elysia } from "elysia";
-import { clearCookieHeader } from "./cookies";
+import { clearCookieHeader, TECH_COOKIE, TECH_COOKIE_BASE } from "./cookies";
 
 export type HttpStatus = 400 | 401 | 403 | 404 | 409 | 429;
 
 export interface HttpErrorExtra {
   retryAfterSeconds?: number;
   remainingAttempts?: number;
+  available?: number;
+  conflicts?: string[];
+}
+
+export interface ClearCookie {
+  name: string;
+  path: string;
+  sameSite?: "Lax" | "Strict";
 }
 
 export class HttpError extends Error {
@@ -14,7 +22,7 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly extra: HttpErrorExtra = {},
-    public readonly clearCookies: readonly string[] = [],
+    public readonly clearCookies: readonly (string | ClearCookie)[] = [],
   ) {
     super(message);
     this.name = "HttpError";
@@ -43,7 +51,9 @@ function validationIssues(error: ValidationLike): { path: string; message: strin
 
 const internal = () => json(500, { error: { code: "INTERNAL", message: "Internal server error" } });
 
-export const errorHandler = new Elysia({ name: "error-handler" }).onError({ as: "global" }, ({ code, error }) => {
+const techPathRe = new RegExp(`^${TECH_COOKIE_BASE}/([A-Za-z0-9_-]{32})`);
+
+export const errorHandler = new Elysia({ name: "error-handler" }).onError({ as: "global" }, ({ code, error, request }) => {
   if (error instanceof HttpError) {
     const body = {
       error: { code: error.code, message: error.message, ...error.extra },
@@ -53,7 +63,11 @@ export const errorHandler = new Elysia({ name: "error-handler" }).onError({ as: 
       headers["retry-after"] = String(error.extra.retryAfterSeconds);
     }
     const res = json(error.status, body, headers);
-    for (const name of error.clearCookies) res.headers.append("set-cookie", clearCookieHeader(name));
+    for (const c of error.clearCookies) {
+      const header =
+        typeof c === "string" ? clearCookieHeader(c) : clearCookieHeader(c.name, c.path, c.sameSite ?? "Lax");
+      res.headers.append("set-cookie", header);
+    }
     return res;
   }
   if (code === "VALIDATION") {
@@ -65,10 +79,17 @@ export const errorHandler = new Elysia({ name: "error-handler" }).onError({ as: 
   }
   if (code === "INVALID_COOKIE_SIGNATURE") {
     const key = (error as unknown as { key?: string }).key ?? "";
+    let header = "";
+    if (key === TECH_COOKIE) {
+      const m = techPathRe.exec(new URL(request.url).pathname);
+      if (m) header = clearCookieHeader(TECH_COOKIE, `${TECH_COOKIE_BASE}/${m[1]}`, "Strict");
+    } else if (key) {
+      header = clearCookieHeader(key);
+    }
     return json(
       401,
       { error: { code: "INVALID_SESSION", message: "Invalid session" } },
-      key ? { "set-cookie": clearCookieHeader(key) } : {},
+      header ? { "set-cookie": header } : {},
     );
   }
   if (code === "NOT_FOUND") {

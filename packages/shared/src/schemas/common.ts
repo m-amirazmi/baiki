@@ -21,6 +21,14 @@ export const paginationQuerySchema = z.object({
 });
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
+export const paginatedSchema = <T extends z.ZodType>(item: T) =>
+  z.object({
+    items: z.array(item),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    total: z.number().int(),
+  });
+
 /** Trims; empty string becomes null. */
 export const nullableTrimmed = z
   .string()
@@ -49,6 +57,8 @@ export const apiErrorSchema = z.object({
     message: z.string(),
     retryAfterSeconds: z.number().optional(),
     remainingAttempts: z.number().optional(),
+    available: z.number().int().optional(),
+    conflicts: z.array(z.string()).optional(),
     issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   }),
 });
