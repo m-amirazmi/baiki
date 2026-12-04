@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { CameraIcon, Loader2Icon } from "lucide-react";
+import type { AttachmentStage } from "@baiki/shared";
+import { useOnlineStatus } from "../hooks/use-online-status";
+import { cn } from "../lib/utils";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+
+export interface PhotoUploaderProps {
+  stage: AttachmentStage;
+  /**
+   * Performs the presigned upload (request presign URL, PUT the file) and
+   * resolves with the stored `objectKey`. Rejections are shown inline.
+   */
+  onUpload: (file: File, stage: AttachmentStage) => Promise<string>;
+  onUploaded?: (objectKey: string, stage: AttachmentStage) => void;
+  label?: string;
+  offlineMessage?: string;
+  className?: string;
+}
+
+type UploadState = { kind: "IDLE" } | { kind: "UPLOADING" } | { kind: "DONE" } | { kind: "ERROR"; message: string };
+
+/** Camera-capture photo picker with preview and stage tag. Uploads are server-only, so it disables offline. */
+export function PhotoUploader({
+  stage,
+  onUpload,
+  onUploaded,
+  label = "Take photo",
+  offlineMessage = "Photo upload needs a network connection.",
+  className,
+}: PhotoUploaderProps) {
+  const online = useOnlineStatus();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [state, setState] = useState<UploadState>({ kind: "IDLE" });
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPreview(URL.createObjectURL(file));
+    setState({ kind: "UPLOADING" });
+    try {
+      const objectKey = await onUpload(file, stage);
+      setState({ kind: "DONE" });
+      onUploaded?.(objectKey, stage);
+    } catch (error) {
+      setState({ kind: "ERROR", message: error instanceof Error ? error.message : "Upload failed" });
+    }
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <Input ref={inputRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={handleFile} />
+      <div className="flex items-center gap-3">
+        <Button type="button" variant="outline" disabled={!online || state.kind === "UPLOADING"} onClick={() => inputRef.current?.click()}>
+          {state.kind === "UPLOADING" ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
+          {label}
+        </Button>
+        <Badge variant="outline">{stage.replaceAll("_", " ")}</Badge>
+      </div>
+      {preview ? <img src={preview} alt={stage} className="max-h-48 w-fit border object-contain" /> : null}
+      {!online ? <p className="text-sm text-muted-foreground">{offlineMessage}</p> : null}
+      {state.kind === "ERROR" ? (
+        <p role="alert" className="text-sm text-destructive">
+          {state.message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
