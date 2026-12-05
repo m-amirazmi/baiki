@@ -41,6 +41,8 @@ export const authMeSchema = z.object({
   terminal: terminalStateSchema.nullable(),
   staff: counterStaffSchema.nullable(),
   staffExpiresAt: z.iso.datetime().nullable(),
+  /** Set while the counter is locked by a person: only they can unlock it. Null after "switch staff". */
+  lockedStaff: counterStaffSchema.nullable().default(null),
 });
 export type AuthMeDto = z.infer<typeof authMeSchema>;
 

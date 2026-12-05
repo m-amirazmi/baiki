@@ -3,6 +3,8 @@ import { cookieSecrets, isProd } from "./env";
 
 export const TERMINAL_COOKIE = "baiki_terminal_outlet";
 export const STAFF_COOKIE = "baiki_staff_session";
+/** Set by "lock counter": remembers who locked the screen so only they can unlock it. Cleared by "switch staff". */
+export const LOCKED_COOKIE = "baiki_locked_staff";
 export const TECH_COOKIE = "baiki_tech_session";
 export const TECH_MAX_AGE = 28_800;
 export const TECH_COOKIE_BASE = "/api/public/tech-tickets";
@@ -13,7 +15,7 @@ export const STAFF_MAX_AGE = 43_200;
 /** Every Elysia instance that reads or writes counter cookies must use this exact config (signing is per-instance). */
 export const counterCookieConfig = {
   secrets: cookieSecrets,
-  sign: [TERMINAL_COOKIE, STAFF_COOKIE],
+  sign: [TERMINAL_COOKIE, STAFF_COOKIE, LOCKED_COOKIE],
   httpOnly: true,
   sameSite: "lax" as const,
   secure: isProd,

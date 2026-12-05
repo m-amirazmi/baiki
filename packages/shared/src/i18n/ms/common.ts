@@ -51,6 +51,7 @@ export const msShell: Dict<typeof enShell> = {
   "shell.lockCounter": "Kunci kaunter",
   "shell.staffMenu": "Menu staf",
   "shell.rebind": "Ikat semula terminal",
+  "shell.switchStaff": "Tukar staf",
   "shell.notSynced":
     "Kaunter ini belum disegerakkan dan pelayan tidak dapat dicapai. Sambung ke rangkaian sekali untuk memuatkan pengikatan cawangan.",
 };
@@ -66,6 +67,7 @@ export const msPin: Dict<typeof enPin> = {
   "pin.managerOffline": "Kelulusan pengurus memerlukan sambungan rangkaian.",
   "pin.lockedTitle": "Kaunter dikunci",
   "pin.enterPin": "Masukkan PIN 4 digit anda untuk memulakan syif.",
+  "pin.lockedBy": "Dikunci oleh {name}. Masukkan PIN anda untuk teruskan.",
   "pin.unlockOffline":
     "Buka kunci PIN memerlukan sambungan rangkaian. Sambung semula ke Wi-Fi kedai untuk membuka kunci kaunter ini.",
 };

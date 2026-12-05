@@ -40,7 +40,7 @@ export function RootLayout() {
   }
 
   if (!me.terminal) return <Navigate to="/bind" />;
-  if (!me.staff) return <PinLockOverlay terminal={me.terminal} />;
+  if (!me.staff) return <PinLockOverlay terminal={me.terminal} lockedStaff={me.lockedStaff} />;
 
   return (
     <SessionProvider value={{ terminal: me.terminal, staff: me.staff }}>

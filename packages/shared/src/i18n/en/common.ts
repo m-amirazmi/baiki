@@ -47,6 +47,7 @@ export const enShell = {
   "shell.lockCounter": "Lock counter",
   "shell.staffMenu": "Staff menu",
   "shell.rebind": "Rebind terminal",
+  "shell.switchStaff": "Switch staff",
   "shell.notSynced":
     "This counter has not synced yet and the server is unreachable. Connect to the network once to load the branch binding.",
 } as const;
@@ -62,6 +63,7 @@ export const enPin = {
   "pin.managerOffline": "Manager approval needs a network connection.",
   "pin.lockedTitle": "Counter locked",
   "pin.enterPin": "Enter your 4-digit PIN to start your shift.",
+  "pin.lockedBy": "Locked by {name}. Enter your PIN to continue.",
   "pin.unlockOffline": "PIN unlock needs a network connection. Reconnect to the shop Wi-Fi to unlock this counter.",
 } as const;
 

@@ -261,7 +261,7 @@ async function main() {
       await expect(row).toBeVisible();
       await audit(page, "repairs");
       await row.click();
-      await expect(page.getByRole("dialog").getByText(customer.replace(/^/, ""), { exact: false })).toBeVisible();
+      await expect(page.getByRole("dialog").getByText(customer).first()).toBeVisible();
     });
     await step("WhatsApp handoff link contains /t/<techToken>", page, async () => {
       const list = await apiGet<{ items: { id: string; ticketNumber: string }[] }>(page, `/api/repairs?search=${ticketNumber}`);
@@ -464,6 +464,53 @@ async function main() {
       expect(await page.evaluate(() => window.localStorage.getItem("baiki-locale"))).toBe(other);
       await switchLanguage();
       await expect(page.locator("html")).toHaveAttribute("lang", LOCALE.toLowerCase());
+    });
+    await step("lock counter: only the locker unlocks; switch staff lets anyone in; only owner unbinds", page, async () => {
+      const lockScreen = page.getByTestId("pin-lock");
+      const openMenu = () => page.getByRole("button", { name: /^(Staff menu|Menu staf)$/ }).click();
+      const rebind = page.getByRole("menuitem", { name: tr("shell.rebind") });
+      const lock = async () => {
+        await page.getByRole("button", { name: tr("shell.lockCounter") }).click();
+        await expect(lockScreen).toBeVisible();
+      };
+
+      // Front desk locks: the screen names them, a colleague's PIN is rejected, their own PIN unlocks.
+      await lock();
+      await expect(lockScreen).toContainText("KT Frontdesk");
+      await page.keyboard.type("4444");
+      await expect(lockScreen.getByRole("alert")).toBeVisible();
+      await expect(lockScreen).toBeVisible();
+      await page.waitForTimeout(400); // the pad clears itself 150ms after a completed PIN
+      await unlockWithPin(page, "3333");
+
+      // Lock again, then anyone switches staff with no PIN and the technician signs in on the same terminal.
+      await lock();
+      await lockScreen.getByRole("button", { name: tr("shell.switchStaff") }).click();
+      await expect(lockScreen).not.toContainText("KT Frontdesk");
+      await expect(lockScreen).toContainText(tr("pin.enterPin"));
+      await unlockWithPin(page, "4444");
+
+      // Switch staff from the menu logs out but keeps the terminal bound. Non-owners get no Rebind item.
+      await openMenu();
+      await expect(rebind).toHaveCount(0);
+      await page.getByRole("menuitem", { name: tr("shell.switchStaff") }).click();
+      await expect(lockScreen).toBeVisible();
+      await expect(lockScreen).toContainText(tr("pin.enterPin"));
+      await unlockWithPin(page, "2222");
+      await openMenu();
+      await expect(rebind).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      // Owner can unbind: both cookies go and the device returns to the bind screen.
+      await openMenu();
+      await page.getByRole("menuitem", { name: tr("shell.switchStaff") }).click();
+      await unlockWithPin(page, "1111");
+      await openMenu();
+      await rebind.click();
+      await page.waitForURL(/\/bind/);
+      await expect(page.getByTestId("bind-form")).toBeVisible();
+      const me = await page.evaluate(async (api) => (await fetch(`${api}/api/auth/me`, { credentials: "include" })).json(), API);
+      expect(me.terminal).toBeNull();
     });
     await step("PWA manifest + icons", page, () => checkPwa(page));
     await step("service worker registers", page, async () => void (await checkServiceWorker(page)));

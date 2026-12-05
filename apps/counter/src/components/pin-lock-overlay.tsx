@@ -1,16 +1,24 @@
 import { useState } from "react";
-import { BrandLogo, ConnectionIndicator, PinPad, StatusChip, useOnlineStatus, useT } from "@baiki/ui";
-import type { TerminalStateDto } from "@baiki/shared";
+import { BrandLogo, Button, ConnectionIndicator, PinPad, StatusChip, useOnlineStatus, useT } from "@baiki/ui";
+import { UsersIcon } from "lucide-react";
+import type { CounterStaffDto, TerminalStateDto } from "@baiki/shared";
 import { ApiRequestError } from "../lib/api-error";
-import { useUnlock } from "../lib/auth";
+import { useSwitchStaff, useUnlock } from "../lib/auth";
 import { useTerminalName } from "../lib/session-context";
 import { OfflineNotice } from "./offline-notice";
 
 /** Full-screen shift lock. Unlocking is server-only (Argon2id PIN), so offline shows a disabled state. */
-export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
+export function PinLockOverlay({
+  terminal,
+  lockedStaff,
+}: {
+  terminal: TerminalStateDto;
+  lockedStaff: CounterStaffDto | null;
+}) {
   const { t } = useT();
   const online = useOnlineStatus();
   const unlock = useUnlock();
+  const switchStaff = useSwitchStaff();
   const terminalName = useTerminalName(terminal.terminalId);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
 
@@ -36,8 +44,10 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             {terminalName} • {terminal.outlet.code}
           </p>
-          <h1 className="text-2xl font-extrabold uppercase tracking-tight">{terminal.outlet.name}</h1>
-          <p className="text-sm text-muted-foreground">{t("pin.enterPin")}</p>
+          <h1 className="text-2xl font-extrabold uppercase tracking-tight">{lockedStaff?.name ?? terminal.outlet.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {lockedStaff ? t("pin.lockedBy", { name: lockedStaff.name }) : t("pin.enterPin")}
+          </p>
         </header>
         <section className="border bg-card p-5">
           {online ? (
@@ -51,6 +61,12 @@ export function PinLockOverlay({ terminal }: { terminal: TerminalStateDto }) {
             <OfflineNotice>{t("pin.unlockOffline")}</OfflineNotice>
           )}
         </section>
+        {lockedStaff ? (
+          <Button type="button" variant="outline" disabled={switchStaff.isPending} onClick={() => switchStaff.mutate(terminal)}>
+            <UsersIcon />
+            {t("shell.switchStaff")}
+          </Button>
+        ) : null}
       </main>
     </div>
   );

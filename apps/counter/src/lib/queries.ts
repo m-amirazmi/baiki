@@ -13,9 +13,12 @@ import { cachedQueryOptions } from "./cached-query";
 import { processOutbox } from "./outbox";
 import { counterDb, ME_KEY, PENDING_LOCK_KEY, readMe, type StaffRow } from "./db";
 
-function pendingLockStaffId(value: unknown): string | null {
-  if (typeof value !== "object" || value === null || !("staffId" in value)) return null;
-  return typeof value.staffId === "string" ? value.staffId : null;
+function pendingLock(value: unknown): { staffId: string | null; handover: boolean } {
+  if (typeof value !== "object" || value === null) return { staffId: null, handover: false };
+  return {
+    staffId: "staffId" in value && typeof value.staffId === "string" ? value.staffId : null,
+    handover: "handover" in value && value.handover === true,
+  };
 }
 
 export const meQuery = () =>
@@ -30,9 +33,9 @@ export const meQuery = () =>
       const pending = await counterDb.kv.get(PENDING_LOCK_KEY);
       if (pending) {
         // The staff cookie is still valid server-side, so the locked cashier's queue replays as them first.
-        const staffId = pendingLockStaffId(pending.value);
+        const { staffId, handover } = pendingLock(pending.value);
         if (staffId) await processOutbox(staffId);
-        await unwrap(api.auth.pin.lock.post());
+        await unwrap(handover ? api.auth.pin.switch.post() : api.auth.pin.lock.post());
         await counterDb.kv.delete(PENDING_LOCK_KEY);
       }
       return unwrap(api.auth.me.get());

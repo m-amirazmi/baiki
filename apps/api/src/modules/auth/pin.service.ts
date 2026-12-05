@@ -20,6 +20,7 @@ interface Candidate extends Record<string, unknown> {
 export async function unlockWithPin(
   terminal: TerminalContext,
   pin: string,
+  onlyStaffId?: string,
 ): Promise<{ staff: CounterStaffDto; payload: StaffPayload }> {
   const key = `pin:terminal:${terminal.terminalId}`;
   const attempt = pinRateLimiter.consume(key);
@@ -32,6 +33,7 @@ export async function unlockWithPin(
     SELECT id, name, role, outlet_id, pin_hash FROM users
     WHERE status = 'ACTIVE' AND pin_hash IS NOT NULL
       AND ((outlet_id = ${terminal.outletId} AND role <> 'OWNER') OR role = 'OWNER')
+      ${onlyStaffId ? sql`AND id = ${onlyStaffId}` : sql``}
     ORDER BY (role = 'OWNER'), id
   `);
   let match: Candidate | null = null;
@@ -64,9 +66,27 @@ export async function resolveStaff(
   now: number = Date.now(),
 ): Promise<{ staff: CounterStaffDto; expiresAt: string } | null> {
   if (!payload) return null;
-  if (payload.terminalId !== terminal.terminalId || payload.outletId !== terminal.outletId) return null;
   const issued = Date.parse(payload.issuedAt);
   if (Number.isNaN(issued) || now - issued > STAFF_SESSION_MS) return null;
+  return loadStaff(terminal, payload, issued);
+}
+
+/** Who locked the screen. A lock never expires: it stays until they unlock or someone switches staff. */
+export async function resolveLockedStaff(
+  terminal: TerminalContext,
+  payload: StaffPayload | null,
+): Promise<CounterStaffDto | null> {
+  if (!payload) return null;
+  const resolved = await loadStaff(terminal, payload, Date.parse(payload.issuedAt));
+  return resolved?.staff ?? null;
+}
+
+async function loadStaff(
+  terminal: TerminalContext,
+  payload: StaffPayload,
+  issued: number,
+): Promise<{ staff: CounterStaffDto; expiresAt: string } | null> {
+  if (payload.terminalId !== terminal.terminalId || payload.outletId !== terminal.outletId) return null;
   const rows = await db.execute<{ id: string; name: string; role: UserRole; outlet_id: string | null; status: string }>(sql`
     SELECT id, name, role, outlet_id, status FROM users WHERE id = ${payload.staffId} LIMIT 1
   `);

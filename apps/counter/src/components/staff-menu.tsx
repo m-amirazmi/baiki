@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
   Badge,
   Button,
@@ -9,10 +8,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  useOnlineStatus,
   useT,
   useTheme,
 } from "@baiki/ui";
-import { ChevronDownIcon, LanguagesIcon, LinkIcon, MoonIcon, SunIcon } from "lucide-react";
+import { ChevronDownIcon, LanguagesIcon, LinkIcon, MoonIcon, SunIcon, UsersIcon } from "lucide-react";
+import { useLock, useUnbindTerminal } from "../lib/auth";
 import { useSession, useTerminalName } from "../lib/session-context";
 import { usePendingCount } from "../lib/use-outbox";
 import { ConnectionDot } from "./top-bar/connection-dot";
@@ -33,6 +34,9 @@ export function StaffMenu() {
   const { staff, terminal } = useSession();
   const terminalName = useTerminalName(terminal.terminalId);
   const pending = usePendingCount();
+  const online = useOnlineStatus();
+  const lock = useLock();
+  const unbind = useUnbindTerminal();
   const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
   return (
     <DropdownMenu>
@@ -65,12 +69,16 @@ export function StaffMenu() {
           {nextTheme === "dark" ? t("common.switchToDark") : t("common.switchToLight")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/bind">
+        <DropdownMenuItem disabled={lock.isPending} onSelect={() => lock.mutate({ terminal, staff, handover: true })}>
+          <UsersIcon />
+          {t("shell.switchStaff")}
+        </DropdownMenuItem>
+        {staff.role === "OWNER" ? (
+          <DropdownMenuItem disabled={!online || unbind.isPending} onSelect={() => unbind.mutate(staff.id)}>
             <LinkIcon />
             {t("shell.rebind")}
-          </Link>
-        </DropdownMenuItem>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -46,7 +46,7 @@ export function CounterTopBar({ children }: { children: ReactNode }) {
             data-slot={TOPBAR_SLOT}
             aria-label={t("shell.lockCounter")}
             disabled={lock.isPending}
-            onClick={() => lock.mutate({ terminal, staffId: staff.id })}
+            onClick={() => lock.mutate({ terminal, staff })}
             className={cn(topbarControl, "text-destructive max-2xl:w-(--nav-control-h) max-2xl:px-0")}
           >
             <LockIcon />
