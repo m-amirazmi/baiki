@@ -1,0 +1,32 @@
+# Backlog
+
+Known gaps after the initial build (phases 0A to 5D, history in git). Remove an item when it ships.
+
+## UI and user flow
+
+- Admin header on phones truncates the name/role to one letter ("O…").
+- Inactive staff still hold their PIN: PINs are unique per branch including `INACTIVE` users, so a PIN can never be reused.
+- Staff assigned to an inactive outlet show "-" as their branch.
+- No UI to restock `DEFECTIVE` serials, no password reset, no cancel from the tech workbench.
+- `FAILED` sales in the counter outbox cannot be dismissed.
+- The reprint-required notice borrows `border-primary` because there is no warning token.
+- `ResponsiveModal`, `ThemeToggle` and `OfflineNotice` are duplicated in counter and admin; they belong in `@baiki/ui`.
+- Admin item pickers load an unpaged item list; the counter catalog is capped at 10k items.
+- Tracker is online-only.
+
+## i18n
+
+- Most MS strings are machine-drafted and listed in `packages/shared/src/i18n/review.ts` (`MS_NEEDS_REVIEW`) for native review.
+- Non-component errors are English only: `ApiRequestError` messages, server PIN errors.
+- `index.html` title, PWA manifest name and logo alt text are not translated.
+
+## Testing
+
+- Service worker and manifest checks only run against `vite preview` with `E2E_REQUIRE_SW=1`.
+- `scripts/` (Playwright) is not covered by `bun run typecheck`.
+
+## Deployment (deferred)
+
+- `Dockerfile`, `docker-compose.prod.yml` and `Caddyfile` have never been built or run.
+- Migrations are run by hand; the anonymous-read bucket policy for public photo URLs is not automated.
+- Deepsky CSV column mapping is a guess until checked against a real export.
