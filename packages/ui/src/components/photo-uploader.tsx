@@ -9,13 +9,16 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 export interface PhotoUploaderProps {
-  stage: AttachmentStage;
+  /** Repair stage tag. Omit for non-repair uploads (catalog and taxonomy images): no tag is shown. */
+  stage?: AttachmentStage;
   /**
    * Performs the presigned upload (request presign URL, PUT the file) and
    * resolves with the stored `objectKey`. Rejections are shown inline.
    */
-  onUpload: (file: File, stage: AttachmentStage) => Promise<string>;
-  onUploaded?: (objectKey: string, stage: AttachmentStage) => void;
+  onUpload: (file: File, stage: AttachmentStage | undefined) => Promise<string>;
+  onUploaded?: (objectKey: string, stage: AttachmentStage | undefined) => void;
+  /** Open the camera directly (phones). Set false to pick from the gallery or disk. Default true. */
+  capture?: boolean;
   label?: string;
   offlineMessage?: string;
   className?: string;
@@ -28,6 +31,7 @@ export function PhotoUploader({
   stage,
   onUpload,
   onUploaded,
+  capture = true,
   label,
   offlineMessage,
   className,
@@ -57,15 +61,15 @@ export function PhotoUploader({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <Input ref={inputRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={handleFile} />
+      <Input ref={inputRef} type="file" accept="image/*" capture={capture ? "environment" : undefined} className="sr-only" tabIndex={-1} onChange={handleFile} />
       <div className="flex items-center gap-3">
         <Button type="button" variant="outline" disabled={!online || state.kind === "UPLOADING"} onClick={() => inputRef.current?.click()}>
           {state.kind === "UPLOADING" ? <Loader2Icon className="animate-spin" /> : <CameraIcon />}
           {label ?? t("photo.take")}
         </Button>
-        <Badge variant="outline">{t(`stage.${stage}`)}</Badge>
+        {stage ? <Badge variant="outline">{t(`stage.${stage}`)}</Badge> : null}
       </div>
-      {preview ? <img src={preview} alt={stage} className="max-h-48 w-fit border object-contain" /> : null}
+      {preview ? <img src={preview} alt={stage ?? ""} className="max-h-48 w-fit border object-contain" /> : null}
       {!online ? <p className="text-sm text-muted-foreground">{offlineMessage ?? t("photo.offline")}</p> : null}
       {state.kind === "ERROR" ? (
         <p role="alert" className="text-sm text-destructive">
