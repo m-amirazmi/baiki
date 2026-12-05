@@ -229,21 +229,31 @@ async function ownerFlows(browser: Browser, statePath: string) {
     expect(await watchIssues()).not.toContain(issueName);
   });
 
-  await step("settings: edit the receipt footer, then restore it", page, async () => {
+  await step("settings: edit the receipt footer and warranty days, then restore them", page, async () => {
     await page.goto(`${ADMIN}/settings`);
     const footer = page.getByLabel(tr("settings.receiptFooter"), { exact: true });
+    const warranty = page.getByLabel(tr("settings.repairWarrantyDays"), { exact: true });
+    const saveButton = page.getByRole("button", { name: tr("form.save"), exact: true }).first();
     await expect(footer).toBeEnabled({ timeout: 10_000 });
-    const original = await footer.inputValue();
-    const save = async (value: string) => {
+    const original = { footer: await footer.inputValue(), days: await warranty.inputValue() };
+    const save = async (value: string, days: string) => {
       await footer.fill(value);
-      await page.getByRole("button", { name: tr("form.save"), exact: true }).first().click();
+      await warranty.fill(days);
+      await saveButton.click();
       await expect(page.getByText(tr("settings.saved"))).toBeVisible();
-      const settings = await api<{ receiptFooter: string | null }>(page, "GET", "/api/shop/settings");
+      const settings = await api<{ receiptFooter: string | null; repairWarrantyDays: number }>(page, "GET", "/api/shop/settings");
       expect(settings.receiptFooter ?? "").toBe(value);
+      expect(settings.repairWarrantyDays).toBe(Number(days));
     };
-    await save(`E2E footer ${RUN}`);
+    const warrantyRow = warranty.locator("xpath=ancestor::div[contains(@class, 'grid')][1]");
+    await warranty.fill("400");
+    await expect(page.getByText(tr("settings.repairWarrantyDaysInvalid"))).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+    await warrantyRow.screenshot({ path: join(OUT, "settings-warranty-invalid.png") });
+    await save(`E2E footer ${RUN}`, "14");
+    await warrantyRow.screenshot({ path: join(OUT, "settings-warranty-saved.png") });
     await audit(page, "settings");
-    await save(original);
+    await save(original.footer, original.days);
   });
 
   await step("sign-out clears the session and the guard redirects", page, async () => {
@@ -268,6 +278,7 @@ async function managerFlow(browser: Browser) {
     await page.goto(`${ADMIN}/settings`);
     await expect(page.getByText(tr("settings.ownerOnly"))).toBeVisible();
     await expect(page.getByLabel(tr("settings.receiptFooter"), { exact: true })).toBeDisabled();
+    await expect(page.getByLabel(tr("settings.repairWarrantyDays"), { exact: true })).toHaveAttribute("readonly", "");
   });
   await context.close();
 }

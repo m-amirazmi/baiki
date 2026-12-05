@@ -93,7 +93,8 @@ function SettingsEditor({ settings }: { settings: ShopSettings }) {
       <div className="grid gap-4 md:grid-cols-2">
         <QuantityField
           label={t("settings.repairWarrantyDays")}
-          helper={warrantyDays === null ? t("settings.repairWarrantyDaysInvalid") : t("settings.repairWarrantyDaysHint")}
+          helper={t("settings.repairWarrantyDaysHint")}
+          error={warrantyDays === null ? t("settings.repairWarrantyDaysInvalid") : undefined}
           readOnly={readOnly}
           value={draft.repairWarrantyDays}
           onChange={(repairWarrantyDays) => set({ repairWarrantyDays })}
