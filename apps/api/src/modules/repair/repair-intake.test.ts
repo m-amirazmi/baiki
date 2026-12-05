@@ -93,6 +93,12 @@ describe("intake", () => {
     expect(Number(r2.ticketNumber.slice(-4))).toBe(n1 + 1);
   });
 
+  test("signature is optional: omitted or null stores null", async () => {
+    for (const customerSignature of [undefined, null]) {
+      expect((await make({ customerSignature })).customerSignature).toBeNull();
+    }
+  });
+
   test("validation: bad signature, bad phone, foreign photo key", async () => {
     expect((await intake({ customerSignature: "nope" })).status).toBe(400);
     expect((await intake({ customer: { name: "x", phone: "12" } })).status).toBe(400);

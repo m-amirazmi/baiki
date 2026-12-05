@@ -51,7 +51,8 @@ export const repairTickets = pgTable(
     intakeById: uuid("intake_by_id")
       .notNull()
       .references(() => users.id),
-    customerSignature: text("customer_signature").notNull(),
+    /** Optional PNG data URL; `signedAt` is when the customer accepted the T&C (with or without a signature). */
+    customerSignature: text("customer_signature"),
     signedAt: timestamp("signed_at", { withTimezone: true }).notNull(),
     tncSnapshot: text("tnc_snapshot").notNull(),
     // Plain uuid (no FK) to avoid repair <-> sales import cycle; modelled in relations.ts.

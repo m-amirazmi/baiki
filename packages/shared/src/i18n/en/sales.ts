@@ -51,5 +51,7 @@ export const enSales = {
   "apiError.MANAGER_PIN_REQUIRED": "A discount needs manager approval. Ring the sale up again while online.",
   "apiError.VALIDATION": "The server rejected this request.",
   "apiError.NETWORK": "The server could not be reached.",
+  "apiError.BRAND_NAME_TAKEN": "That brand already exists for this device type.",
+  "apiError.MODEL_NAME_TAKEN": "That model already exists for this brand.",
   "apiError.UNKNOWN": "Something went wrong.",
 } as const;

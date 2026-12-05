@@ -43,7 +43,10 @@ export const createRepairSchema = z.object({
   customerSignature: z
     .string()
     .regex(/^data:image\/png;base64,/, "Signature must be a PNG data URL")
-    .max(SIGNATURE_MAX_CHARS),
+    .max(SIGNATURE_MAX_CHARS)
+    .nullable()
+    .default(null),
+  /** When the customer accepted the T&C (a signature is optional). */
   signedAt: isoDateTimeSchema,
   intakePhotoKeys: z
     .array(z.string().regex(/^repairs\/[^\s]+$/, "Photo key must be under repairs/"))
@@ -198,7 +201,7 @@ export const repairDetailSchema = repairListItemSchema.extend({
   diagnosticNotes: z.string().nullable(),
   assignedTechId: uuidSchema.nullable(),
   intakeById: uuidSchema,
-  customerSignature: z.string(),
+  customerSignature: z.string().nullable(),
   signedAt: z.iso.datetime(),
   tncSnapshot: z.string(),
   saleId: uuidSchema.nullable(),

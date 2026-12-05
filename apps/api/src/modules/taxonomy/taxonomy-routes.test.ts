@@ -15,6 +15,7 @@ import {
   OWNER_PASSWORD,
   req,
   signIn,
+  unlock,
 } from "../../test/helpers";
 
 let owner: Jar;
@@ -126,5 +127,38 @@ describe("outlets", () => {
     expect(all.some((o) => o.id === outlet.id)).toBe(true);
     expect((await admin(owner, "PATCH", `/outlets/${crypto.randomUUID()}`, { name: "n" })).status).toBe(404);
     await db.update(outlets).set({ isActive: false }).where(eq(outlets.code, "TST"));
+  });
+});
+
+describe("counter brand/model CRUD (owner PIN only)", () => {
+  const counter = (jar: Jar, method: string, path: string, body?: unknown) =>
+    req(method, `/api/taxonomy/counter${path}`, { jar, body, origin: COUNTER_ORIGIN });
+
+  test("front desk is forbidden, owner can create, rename and remove", async () => {
+    const category = await json<CategoryTree>(
+      await admin(owner, "POST", "/taxonomy/categories", { name: "CRUD", slug: `${slug}-crud`, scopes: ["REPAIR"] }),
+    );
+    const desk = await bindTerminal("KT-HQ");
+    expect((await unlock(desk, "3333")).status).toBe(200);
+    const body = { categoryId: category.id, name: "Nokia" };
+    expect((await counter(desk, "POST", "/brands", body)).status).toBe(403);
+
+    const boss = await bindTerminal("KT-HQ");
+    expect((await unlock(boss, "1111")).status).toBe(200);
+    const created = await counter(boss, "POST", "/brands", body);
+    expect(created.status).toBe(201);
+    const brand = await json<{ id: string; name: string }>(created);
+    expect((await counter(boss, "POST", "/brands", body)).status).toBe(409);
+
+    const model = await json<{ id: string }>(await counter(boss, "POST", "/models", { brandId: brand.id, name: "3310" }));
+    expect((await counter(desk, "PATCH", `/models/${model.id}`, { name: "x" })).status).toBe(403);
+    const renamed = await json<{ name: string }>(await counter(boss, "PATCH", `/models/${model.id}`, { name: "3310 (2017)" }));
+    expect(renamed.name).toBe("3310 (2017)");
+
+    expect((await counter(desk, "DELETE", `/brands/${brand.id}`)).status).toBe(403);
+    expect((await counter(boss, "DELETE", `/models/${model.id}`)).status).toBe(200);
+    expect((await counter(boss, "DELETE", `/brands/${brand.id}`)).status).toBe(200);
+    const tree = await json<CategoryTree[]>(await req("GET", "/api/taxonomy/categories?scope=REPAIR"));
+    expect(tree.find((c) => c.id === category.id)?.brands ?? []).toHaveLength(0);
   });
 });

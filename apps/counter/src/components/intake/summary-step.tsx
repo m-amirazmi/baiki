@@ -1,5 +1,6 @@
 import { formatIssueSummary, formatSen } from "@baiki/shared";
 import { useT } from "@baiki/ui";
+import { SignatureThumb } from "./signature-thumb";
 import type { IntakeDraft } from "../../lib/intake-draft";
 
 interface SummaryStepProps {
@@ -28,14 +29,14 @@ export function SummaryStep({ draft, deviceLabel, issueNames, techName }: Summar
       </p>
       <dl className="grid gap-px border bg-border md:grid-cols-2">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-1 bg-card p-4">
+          <div key={label} className="flex flex-col gap-1 bg-card p-4 md:last:odd:col-span-2">
             <dt className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{label}</dt>
             <dd className="whitespace-pre-line break-words font-semibold">{value}</dd>
           </div>
         ))}
       </dl>
       {draft.signature ? (
-        <img src={draft.signature} alt={t("intake.signature")} className="h-24 w-48 border bg-white object-contain" />
+        <SignatureThumb src={draft.signature} alt={t("intake.signature")} className="h-24 w-48" />
       ) : null}
     </section>
   );

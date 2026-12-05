@@ -19,15 +19,23 @@ interface ResponsiveModalProps {
   title: string;
   description: string;
   children: ReactNode;
+  /** Extra classes for the desktop dialog (e.g. a wider max width). */
+  className?: string;
+  overlayClassName?: string;
+  /** Blocks closing by outside click or Escape; only the close button dismisses. */
+  locked?: boolean;
 }
 
+const preventDismiss = (event: Event) => event.preventDefault();
+
 /** Full-screen sheet on phones (< 768px), centred dialog on tablet and desktop. */
-export function ResponsiveModal({ open, onOpenChange, title, description, children }: ResponsiveModalProps) {
+export function ResponsiveModal({ open, onOpenChange, title, description, children, className, overlayClassName, locked }: ResponsiveModalProps) {
   const isPhone = useIsPhone();
+  const lockProps = locked ? { onInteractOutside: preventDismiss, onEscapeKeyDown: preventDismiss } : {};
   if (isPhone) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="full">
+        <SheetContent side="full" {...lockProps}>
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>
             <SheetDescription>{description}</SheetDescription>
@@ -39,7 +47,7 @@ export function ResponsiveModal({ open, onOpenChange, title, description, childr
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={className} overlayClassName={overlayClassName} {...lockProps}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

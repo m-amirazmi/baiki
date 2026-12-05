@@ -93,6 +93,7 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.mouse.up();
   await terms.getByLabel(tr("intake.termsAccept")).click();
   await audit(page, "intake terms dialog");
+  await page.screenshot({ path: join(OUT, "intake-terms-dialog.png") });
   await terms.getByRole("button", { name: trRx("intake.acceptAndContinue") }).click();
   await expect(page.getByAltText(tr("intake.signature"))).toBeVisible();
   await page.getByLabel(tr("intake.searchTechnicians")).fill("KT Tech");
@@ -252,6 +253,8 @@ async function main() {
     await step("repair history + detail drawer", page, async () => {
       await navLink(page, "nav.records").click();
       await page.getByRole("tab", { name: trRx("records.tabRepairs") }).click();
+      // The Repairs tab opens on Ready for pickup; search lives under All repairs.
+      await page.getByRole("radio", { name: trRx("records.allRepairs") }).click();
       await page.getByLabel(trRx("repairs.searchLabel")).fill(ticketNumber);
       const row = page.getByRole("row", { name: new RegExp(ticketNumber) });
       await expect(row).toBeVisible();

@@ -39,7 +39,7 @@ export function SelectableTile({
       className={cn(
         lg ? "min-h-28 p-4" : "min-h-16 p-3",
         "flex w-full select-none items-center gap-4 border bg-card text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 active:bg-muted disabled:opacity-50",
-        selected ? "border-foreground bg-muted" : "border-border hover:bg-muted/50",
+        selected ? "border-primary bg-muted" : "border-border hover:bg-muted",
         className,
       )}
       {...props}
@@ -71,7 +71,7 @@ export function SelectableTile({
           <span className="mt-1 flex min-w-0 flex-wrap gap-x-3 font-mono text-xs text-muted-foreground">{meta}</span>
         ) : null}
       </span>
-      {selected ? <CheckIcon className="size-6 shrink-0" aria-hidden="true" /> : null}
+      {selected ? <CheckIcon className="size-6 shrink-0 text-primary" aria-hidden="true" /> : null}
     </button>
   );
 }

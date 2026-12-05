@@ -10,13 +10,13 @@ export const INTAKE_STEPS = [
   { key: "summary", labelKey: "intake.step.summary" },
 ] as const satisfies readonly { key: string; labelKey: TranslationKey }[];
 
+/** Index of the Tech & terms step; the T&C dialog opens when leaving the step before it. */
+export const TERMS_STEP = INTAKE_STEPS.findIndex((s) => s.key === "terms");
+
 export interface IntakeDraft {
   categoryId: string | null;
   brandId: string | null;
   modelId: string | null;
-  /** True when the model is not in the picker; `customDevice` then holds the free text. */
-  otherModel: boolean;
-  customDevice: string;
   imei: string;
   passcode: string;
   /** Predefined issues (`category.issues`) picked for the device. */
@@ -36,8 +36,6 @@ export const EMPTY_DRAFT: IntakeDraft = {
   categoryId: null,
   brandId: null,
   modelId: null,
-  otherModel: false,
-  customDevice: "",
   imei: "",
   passcode: "",
   issueIds: [],
@@ -59,13 +57,13 @@ export function isStepComplete(index: number, draft: IntakeDraft): boolean {
     case 0:
       return draft.categoryId !== null;
     case 1:
-      return draft.brandId !== null && (draft.modelId !== null || (draft.otherModel && draft.customDevice.trim() !== ""));
+      return draft.brandId !== null && draft.modelId !== null;
     case 2:
       return draft.issueIds.length > 0 || draft.reportedIssue.trim() !== "";
     case 3:
       return draft.customerName.trim() !== "" && isValidPhone(draft.phone);
     case 4:
-      return draft.signature !== null && draft.accepted;
+      return draft.accepted;
     default:
       return true;
   }
@@ -87,18 +85,18 @@ export function issueNames(tree: CategoryTree[], draft: IntakeDraft): string[] {
 
 export function deviceLabel(tree: CategoryTree[], draft: IntakeDraft): string {
   const { brand, model } = findSelection(tree, draft);
-  const modelName = model?.name ?? (draft.otherModel ? draft.customDevice.trim() : "");
+  const modelName = model?.name ?? "";
   return [brand?.name, modelName].filter((part): part is string => Boolean(part)).join(" ");
 }
 
-/** Builds the API payload. `signedAt` is the moment the customer signed, i.e. now. */
+/** Builds the API payload. `signedAt` is the moment the customer accepted the T&C, i.e. now; the signature is optional. */
 export function buildIntakePayload(
   draft: IntakeDraft,
   tree: CategoryTree[],
   clientMutationId: string,
   trackingToken: string,
 ): IntakePayload | null {
-  if (!draft.signature) return null;
+  if (!draft.accepted) return null;
   const imei = draft.imei.trim();
   const passcode = draft.passcode.trim();
   return {

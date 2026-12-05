@@ -15,10 +15,34 @@ export interface SignaturePadProps {
 /** Strokes are stored normalised (0..1) so a resize redraws the signature instead of losing or stretching it. */
 type Point = { x: number; y: number };
 
-/** The exported PNG is always black ink on white paper so it prints correctly in any theme. */
-const PAPER = "#ffffff";
-const INK = "#000000";
+/** The exported PNG is black ink on a transparent background: it prints on white paper and can be inverted for dark UIs. */
+const EXPORT_INK = "#000000";
 
+/** Paints normalised strokes onto a context already scaled to CSS pixels. */
+function paint(ctx: CanvasRenderingContext2D, width: number, height: number, strokes: Point[][], ink: string) {
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const stroke of strokes) {
+    const [first, ...rest] = stroke;
+    if (!first) continue;
+    if (rest.length === 0) {
+      ctx.beginPath();
+      ctx.arc(first.x * width, first.y * height, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(first.x * width, first.y * height);
+    for (const p of rest) ctx.lineTo(p.x * width, p.y * height);
+    ctx.stroke();
+  }
+}
+
+/** On screen the pad follows the theme (field surface, foreground ink); the export is theme-independent. */
 export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: SignaturePadProps) {
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -26,7 +50,7 @@ export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: Sig
   const drawing = useRef(false);
   const [signed, setSigned] = useState(false);
 
-  /** Sizes the bitmap to CSS size x devicePixelRatio, paints the paper and replays every stroke. */
+  /** Sizes the bitmap to CSS size x devicePixelRatio and replays every stroke in the current theme's ink. */
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -37,28 +61,28 @@ export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: Sig
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = INK;
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (const stroke of strokes.current) {
-      const [first, ...rest] = stroke;
-      if (!first) continue;
-      if (rest.length === 0) {
-        ctx.beginPath();
-        ctx.arc(first.x * width, first.y * height, 1.25, 0, Math.PI * 2);
-        ctx.fill();
-        continue;
-      }
-      ctx.beginPath();
-      ctx.moveTo(first.x * width, first.y * height);
-      for (const p of rest) ctx.lineTo(p.x * width, p.y * height);
-      ctx.stroke();
-    }
+    paint(ctx, width, height, strokes.current, getComputedStyle(canvas).color);
   }, []);
+
+  /** Renders the strokes off-screen as black ink on transparent, independent of the theme. */
+  const exportPng = (canvas: HTMLCanvasElement): string => {
+    const { width, height } = canvas.getBoundingClientRect();
+    const out = document.createElement("canvas");
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const ctx = out.getContext("2d");
+    if (!ctx) return canvas.toDataURL("image/png");
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    paint(ctx, width, height, strokes.current, EXPORT_INK);
+    return out.toDataURL("image/png");
+  };
+
+  // Repaint the ink when the theme class on <html> changes.
+  useEffect(() => {
+    const observer = new MutationObserver(redraw);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [redraw]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -106,7 +130,7 @@ export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: Sig
     drawing.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     setSigned(true);
-    onChange(event.currentTarget.toDataURL("image/png"));
+    onChange(exportPng(event.currentTarget));
   };
 
   const clear = () => {
@@ -123,7 +147,7 @@ export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: Sig
         ref={canvasRef}
         aria-label={ariaLabel ?? t("signature.label")}
         data-signed={signed ? "true" : "false"}
-        className="h-48 w-full touch-none border border-input"
+        className="h-48 w-full touch-none border border-dashed border-input bg-field text-field-foreground"
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}

@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
-import type { TaxonomyScope, UserRole } from "@baiki/shared";
+import type { RepairStatus, TaxonomyScope, UserRole } from "@baiki/shared";
 import { closeDb, db } from "./index";
 import {
   accounts,
@@ -8,17 +8,22 @@ import {
   catalogItems,
   categories,
   categoryScopes,
+  customers,
   models,
   outlets,
   outletStock,
   repairIssueCategories,
   repairIssues,
+  repairStatusLogs,
+  repairTicketIssues,
+  repairTicketItems,
+  repairTickets,
   serializedUnits,
   shopSettings,
   stockMovements,
   users,
 } from "./schema";
-import { OUTLET_SEEDS, SHOP_SETTINGS_SEED } from "./seed-data";
+import { OUTLET_SEEDS, SHOP_SETTINGS_SEED, TNC_CONTENT } from "./seed-data";
 
 /** Demo seed: sample staff with known PINs and sample stock. Never for production (see seed-production.ts). */
 if (process.env.NODE_ENV === "production") {
@@ -41,7 +46,38 @@ const USER_SEEDS: UserSeed[] = [
   { name: "KT Manager", email: "manager.kt@afixgadget.my", role: "OUTLET_MANAGER", outletCode: "KT-HQ", phone: null, pin: "2222", password: "Manager1234!" },
   { name: "KT Frontdesk", email: "frontdesk.kt@afixgadget.my", role: "FRONTDESK", outletCode: "KT-HQ", phone: null, pin: "3333", password: null },
   { name: "KT Technician", email: "tech.kt@afixgadget.my", role: "TECHNICIAN", outletCode: "KT-HQ", phone: "60123456789", pin: "4444", password: null },
+  ...technicianSeeds(),
 ];
+
+/**
+ * 24 extra demo technicians (25 with KT Technician) spread over the four outlets, to exercise the
+ * searchable technician picker. PINs 4501-4524 stay clear of the demo PINs and the 5000-9999 test range.
+ */
+function technicianSeeds(): UserSeed[] {
+  const byOutlet: [string, string[]][] = [
+    ["KT-HQ", ["Aiman", "Amirul", "Danish", "Farhan", "Hakimi", "Irfan", "Naim"]],
+    ["DGN", ["Syafiq", "Haziq", "Luqman", "Zulkifli", "Aqil", "Faris"]],
+    ["KMM", ["Hafiz", "Izzat", "Khairul", "Rizal", "Shahrul", "Wafiy"]],
+    ["BSU", ["Adib", "Fikri", "Nabil", "Ridhwan", "Zharif"]],
+  ];
+  let n = 0;
+  return byOutlet.flatMap(([outletCode, names]) =>
+    names.map((name) => {
+      n += 1;
+      const seq = String(n).padStart(2, "0");
+      return {
+        name,
+        email: `tech.${name.toLowerCase()}.${outletCode.toLowerCase()}@afixgadget.my`,
+        role: "TECHNICIAN" as const,
+        outletCode,
+        // Every third technician has no WhatsApp number, so both tile states show.
+        phone: n % 3 === 0 ? null : `6013${outletCode === "KT-HQ" ? "1" : outletCode === "DGN" ? "2" : outletCode === "KMM" ? "3" : "4"}0000${seq}`,
+        pin: String(4500 + n),
+        password: null,
+      };
+    }),
+  );
+}
 
 interface TaxonomySeed {
   name: string;
@@ -68,6 +104,124 @@ const REPAIR_ISSUE_SEEDS: { slug: string; name: string; categories: string[] }[]
   { slug: "strap-buttons", name: "Strap or buttons", categories: ["smartwatches"] },
 ];
 
+interface DemoRepairSeed {
+  /**
+   * Ticket number. Uses a past month (R-2611) so it never collides with live `nextSequenceNumber` tickets
+   * in the current month, which would be skipped silently by onConflictDoNothing.
+   */
+  number: string;
+  outletCode: string;
+  customer: { name: string; phone: string };
+  brand: string;
+  model: string;
+  reportedIssue: string;
+  issueSlugs: string[];
+  status: RepairStatus;
+  techEmail: string | null;
+  estimatedCostSen: number | null;
+  depositPaidSen: number;
+  /** Labour lines. A ticket with lines is quoted: finalTotalSen is their sum. */
+  lines: { description: string; unitPriceSen: number }[];
+}
+
+/** Demo tickets for the counter's Records > Repairs views. Three READY tickets at Dungun for pickup. */
+const DEMO_REPAIR_SEEDS: DemoRepairSeed[] = [
+  {
+    number: "R-2611-0001",
+    outletCode: "DGN",
+    customer: { name: "Nurul Aina", phone: "60134445501" },
+    brand: "Apple",
+    model: "iPhone 14",
+    reportedIssue: "Screen cracked after a drop, touch partly unresponsive.",
+    issueSlugs: ["screen-crack"],
+    status: "READY",
+    techEmail: "tech.syafiq.dgn@afixgadget.my",
+    estimatedCostSen: 28000,
+    depositPaidSen: 10000,
+    lines: [
+      { description: "Diagnostic check", unitPriceSen: 3000 },
+      { description: "OLED screen replacement", unitPriceSen: 25000 },
+    ],
+  },
+  {
+    number: "R-2611-0002",
+    outletCode: "DGN",
+    customer: { name: "Faris Ismail", phone: "60176663302" },
+    brand: "Samsung",
+    model: "Galaxy S23 Ultra",
+    reportedIssue: "Battery drains within a few hours and the phone shuts off at 30%.",
+    issueSlugs: ["battery"],
+    status: "READY",
+    techEmail: "tech.haziq.dgn@afixgadget.my",
+    estimatedCostSen: 18000,
+    depositPaidSen: 0,
+    lines: [{ description: "Battery replacement", unitPriceSen: 18000 }],
+  },
+  {
+    number: "R-2611-0003",
+    outletCode: "DGN",
+    customer: { name: "Siti Zulaikha", phone: "60199887701" },
+    brand: "Apple",
+    model: "iPhone 13",
+    reportedIssue: "Charging port loose, cable only charges when held at an angle.",
+    issueSlugs: ["charging-port"],
+    status: "READY",
+    techEmail: "tech.luqman.dgn@afixgadget.my",
+    estimatedCostSen: 11000,
+    depositPaidSen: 5000,
+    lines: [
+      { description: "Diagnostic check", unitPriceSen: 3000 },
+      { description: "Charging port replacement", unitPriceSen: 8000 },
+    ],
+  },
+  {
+    number: "R-2611-0004",
+    outletCode: "DGN",
+    customer: { name: "Amri Hakim", phone: "60112223304" },
+    brand: "Apple",
+    model: "iPhone 15 Pro",
+    reportedIssue: "Phone was dropped in water, speaker crackles and some apps freeze.",
+    issueSlugs: ["water-damage", "speaker-mic"],
+    status: "IN_REPAIR",
+    techEmail: "tech.aqil.dgn@afixgadget.my",
+    estimatedCostSen: 35000,
+    depositPaidSen: 10000,
+    lines: [],
+  },
+  {
+    number: "R-2611-0005",
+    outletCode: "DGN",
+    customer: { name: "Hanis Sofea", phone: "60138007708" },
+    brand: "Samsung",
+    model: "Galaxy S23 Ultra",
+    reportedIssue: "Phone keeps restarting itself after an update.",
+    issueSlugs: ["software"],
+    status: "DIAGNOSING",
+    techEmail: null,
+    estimatedCostSen: null,
+    depositPaidSen: 0,
+    lines: [],
+  },
+  {
+    number: "R-2611-0006",
+    outletCode: "KT-HQ",
+    customer: { name: "Farid Ali", phone: "60138889905" },
+    brand: "Apple",
+    model: "iPhone 15",
+    reportedIssue: "Screen cracked on the corner.",
+    issueSlugs: ["screen-crack"],
+    status: "READY",
+    techEmail: "tech.aiman.kt-hq@afixgadget.my",
+    estimatedCostSen: 29000,
+    depositPaidSen: 0,
+    lines: [{ description: "OLED screen replacement", unitPriceSen: 29000 }],
+  },
+];
+
+/** Fixed 32-char token (the tracker checks the format) so a re-seed keeps the same links. */
+const demoToken = (kind: "track" | "tech", ticketNumber: string): string =>
+  `demo-${kind}-${ticketNumber.toLowerCase()}`.padEnd(32, "x");
+
 const TAXONOMY_SEEDS: TaxonomySeed[] = [
   {
     name: "Smartphones",
@@ -75,9 +229,42 @@ const TAXONOMY_SEEDS: TaxonomySeed[] = [
     scopes: ["REPAIR", "POS"],
     sortOrder: 1,
     brands: [
-      { name: "Apple", sortOrder: 1, models: ["iPhone 13", "iPhone 14", "iPhone 15 Pro", "iPhone 15 Pro Max"] },
-      { name: "Samsung", sortOrder: 2, models: ["Galaxy S23 Ultra", "Galaxy S24 Ultra", "Galaxy A55 5G"] },
-      { name: "Xiaomi", sortOrder: 3, models: ["Redmi Note 13 Pro", "Xiaomi 14"] },
+      {
+        name: "Apple",
+        sortOrder: 1,
+        models: [
+          "iPhone 11",
+          "iPhone 12",
+          "iPhone 13",
+          "iPhone 14",
+          "iPhone 14 Pro",
+          "iPhone 15",
+          "iPhone 15 Pro",
+          "iPhone 15 Pro Max",
+          "iPhone 16",
+          "iPhone 16 Pro",
+          "iPhone 16 Pro Max",
+        ],
+      },
+      {
+        name: "Samsung",
+        sortOrder: 2,
+        models: [
+          "Galaxy S23 Ultra",
+          "Galaxy S24 Ultra",
+          "Galaxy S25 Ultra",
+          "Galaxy A35 5G",
+          "Galaxy A55 5G",
+          "Galaxy Z Flip 5",
+          "Galaxy Z Fold 5",
+        ],
+      },
+      { name: "Xiaomi", sortOrder: 3, models: ["Redmi Note 13 Pro", "Redmi 13C", "Xiaomi 13T", "Xiaomi 14", "Poco X6 Pro"] },
+      { name: "OPPO", sortOrder: 4, models: ["Reno 11", "Reno 12", "A78", "Find X7"] },
+      { name: "Vivo", sortOrder: 5, models: ["V30", "Y36", "Y100", "X100"] },
+      { name: "Realme", sortOrder: 6, models: ["Realme 12 Pro", "Realme C55", "Realme GT 6"] },
+      { name: "Huawei", sortOrder: 7, models: ["Nova 12", "P60 Pro"] },
+      { name: "Honor", sortOrder: 8, models: ["Honor 200", "Magic 6 Pro"] },
     ],
   },
   {
@@ -409,6 +596,72 @@ async function seed() {
             performedById: ownerId,
           });
         }
+      }
+    }
+
+    // 8. Demo repair tickets (READY ones populate the counter's ready-for-pickup list)
+    const serviceItemId = itemIdBySku.get("SRV-DIAG-STD");
+    if (!serviceItemId) throw new Error("Diagnostic service item missing");
+    const issueRows = await tx.select({ id: repairIssues.id, slug: repairIssues.slug, name: repairIssues.name }).from(repairIssues);
+    for (const demo of DEMO_REPAIR_SEEDS) {
+      const outletId = outletIdByCode.get(demo.outletCode);
+      if (!outletId) throw new Error(`Outlet ${demo.outletCode} missing for ${demo.number}`);
+      const [customer] = await tx
+        .insert(customers)
+        .values({ name: demo.customer.name, phone: demo.customer.phone })
+        .onConflictDoUpdate({ target: customers.phone, set: { name: demo.customer.name } })
+        .returning({ id: customers.id });
+      if (!customer) throw new Error(`Failed to upsert customer for ${demo.number}`);
+
+      const finalTotalSen = demo.lines.length > 0 ? demo.lines.reduce((sum, line) => sum + line.unitPriceSen, 0) : undefined;
+      const [ticket] = await tx
+        .insert(repairTickets)
+        .values({
+          ticketNumber: demo.number,
+          outletId,
+          customerId: customer.id,
+          brandId: brandIdByKey.get(`smartphones/${demo.brand}`) ?? null,
+          modelId: modelIdByName.get(`smartphones/${demo.brand}/${demo.model}`) ?? null,
+          deviceLabel: `${demo.brand} ${demo.model}`,
+          reportedIssue: demo.reportedIssue,
+          status: demo.status,
+          estimatedCostSen: demo.estimatedCostSen ?? undefined,
+          finalTotalSen,
+          depositPaidSen: demo.depositPaidSen,
+          trackingToken: demoToken("track", demo.number),
+          techToken: demoToken("tech", demo.number),
+          assignedTechId: demo.techEmail ? (userIdByEmail.get(demo.techEmail) ?? null) : null,
+          intakeById: ownerId,
+          signedAt: new Date(),
+          tncSnapshot: TNC_CONTENT,
+        })
+        .onConflictDoNothing({ target: repairTickets.ticketNumber })
+        .returning({ id: repairTickets.id });
+      if (!ticket) continue; // already seeded
+
+      await tx.insert(repairStatusLogs).values({ ticketId: ticket.id, fromStatus: null, toStatus: "INTAKE", note: "Intake", changedById: ownerId });
+      if (demo.status !== "INTAKE") {
+        await tx.insert(repairStatusLogs).values({ ticketId: ticket.id, fromStatus: "INTAKE", toStatus: demo.status, note: "Seed", changedById: ownerId });
+      }
+
+      for (const slug of demo.issueSlugs) {
+        const issue = issueRows.find((row) => row.slug === slug);
+        if (!issue) throw new Error(`Unknown repair issue ${slug} for ${demo.number}`);
+        await tx.insert(repairTicketIssues).values({ ticketId: ticket.id, issueId: issue.id, slug, name: issue.name });
+      }
+
+      // Service lines only: no PART lines, so no stock movement is needed for the demo.
+      for (const line of demo.lines) {
+        await tx.insert(repairTicketItems).values({
+          ticketId: ticket.id,
+          itemId: serviceItemId,
+          description: line.description,
+          itemType: "SERVICE",
+          quantity: 1,
+          unitPriceSen: line.unitPriceSen,
+          lineTotalSen: line.unitPriceSen,
+          addedById: ownerId,
+        });
       }
     }
   });

@@ -53,5 +53,7 @@ export const msSales: Record<keyof typeof enSales, string> = {
   "apiError.MANAGER_PIN_REQUIRED": "Diskaun memerlukan kelulusan pengurus. Masukkan semula jualan apabila dalam talian.",
   "apiError.VALIDATION": "Pelayan menolak permintaan ini.",
   "apiError.NETWORK": "Pelayan tidak dapat dihubungi.",
+  "apiError.BRAND_NAME_TAKEN": "Jenama itu sudah wujud untuk jenis peranti ini.",
+  "apiError.MODEL_NAME_TAKEN": "Model itu sudah wujud untuk jenama ini.",
   "apiError.UNKNOWN": "Sesuatu telah berlaku.",
 };

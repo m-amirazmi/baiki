@@ -35,7 +35,7 @@ export function IntakeSummaryPanel({ rows, estimateSen, depositSen, footer }: In
     />
   );
 
-  if (desktop) return panel("sticky top-4");
+  if (desktop) return panel("h-full");
   return (
     <>
       <div className="flex items-center justify-between gap-3 border bg-card p-3">

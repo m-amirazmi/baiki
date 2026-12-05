@@ -19,6 +19,7 @@ import {
   updateCategorySchema,
   updateModelSchema,
 } from "@baiki/shared";
+import { counterCookieConfig } from "../../lib/cookies";
 import { guards } from "../../middleware/guards";
 import {
   addCategoryScope,
@@ -37,9 +38,10 @@ import { createRepairIssue, listRepairIssues, updateRepairIssue } from "./issues
 const tags = ["Taxonomy"];
 const err = apiErrorSchema;
 const adminAuth = ["OWNER", "OUTLET_MANAGER"] as const;
+const ownerOnly = ["OWNER"] as const;
 const writeErrors = { 400: err, 401: err, 403: err, 404: err, 409: err } as const;
 
-export const taxonomyRoutes = new Elysia({ prefix: "/taxonomy", name: "taxonomy-routes" })
+export const taxonomyRoutes = new Elysia({ prefix: "/taxonomy", name: "taxonomy-routes", cookie: counterCookieConfig })
   .use(guards)
   .get("/categories", async ({ query }) => listCategoryTree(query.scope), {
     query: taxonomyScopeQuerySchema,
@@ -128,4 +130,50 @@ export const taxonomyRoutes = new Elysia({ prefix: "/taxonomy", name: "taxonomy-
     body: updateModelSchema,
     response: { 200: modelSchema, ...writeErrors },
     detail: { tags, summary: "Update model" },
-  });
+  })
+  .post("/counter/brands", async ({ body, status }) => status(201, await createBrand(body)), {
+    counterAuth: ownerOnly,
+    body: createBrandSchema.pick({ categoryId: true, name: true, sortOrder: true }),
+    response: { 201: brandSchema, ...writeErrors },
+    detail: { tags, summary: "Counter (owner PIN): add a brand to a device category" },
+  })
+  .patch("/counter/brands/:id", async ({ params, body, status }) => status(200, await updateBrand(params.id, body)), {
+    counterAuth: ownerOnly,
+    params: idParamsSchema,
+    body: updateBrandSchema.pick({ name: true }),
+    response: { 200: brandSchema, ...writeErrors },
+    detail: { tags, summary: "Counter (owner PIN): rename a brand" },
+  })
+  .delete(
+    "/counter/brands/:id",
+    async ({ params, status }) => status(200, await updateBrand(params.id, { isActive: false })),
+    {
+      counterAuth: ownerOnly,
+      params: idParamsSchema,
+      response: { 200: brandSchema, ...writeErrors },
+      detail: { tags, summary: "Counter (owner PIN): remove a brand from pickers (soft: history keeps its link)" },
+    },
+  )
+  .post("/counter/models", async ({ body, status }) => status(201, await createModel(body)), {
+    counterAuth: ownerOnly,
+    body: createModelSchema.pick({ brandId: true, name: true, sortOrder: true }),
+    response: { 201: modelSchema, ...writeErrors },
+    detail: { tags, summary: "Counter (owner PIN): add a model to a brand" },
+  })
+  .patch("/counter/models/:id", async ({ params, body, status }) => status(200, await updateModel(params.id, body)), {
+    counterAuth: ownerOnly,
+    params: idParamsSchema,
+    body: updateModelSchema.pick({ name: true }),
+    response: { 200: modelSchema, ...writeErrors },
+    detail: { tags, summary: "Counter (owner PIN): rename a model" },
+  })
+  .delete(
+    "/counter/models/:id",
+    async ({ params, status }) => status(200, await updateModel(params.id, { isActive: false })),
+    {
+      counterAuth: ownerOnly,
+      params: idParamsSchema,
+      response: { 200: modelSchema, ...writeErrors },
+      detail: { tags, summary: "Counter (owner PIN): remove a model from pickers (soft)" },
+    },
+  );
