@@ -93,7 +93,13 @@ describe("inventory items", () => {
       expect(list.map((i) => i.id)).toEqual([item.id]);
       expect(list[0]?.trackStock).toBe(true);
       expect(list[0]?.stock.length).toBeGreaterThan(0);
+      expect(list[0]?.costPriceSen).toBeNull();
     }
+  });
+
+  test("cost price is visible to admin only", async () => {
+    const [adminItem] = await json<InventoryItemDto[]>(await admin(manager, "GET", `/items?barcode=${barcode}`));
+    expect(adminItem?.costPriceSen).toBe(1000);
   });
 
   test("search, itemType and outletId filters", async () => {

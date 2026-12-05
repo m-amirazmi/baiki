@@ -43,7 +43,11 @@ export const itemStockLevelSchema = z.object({
 export type ItemStockLevel = z.infer<typeof itemStockLevelSchema>;
 
 /** Catalog item plus live per-outlet stock (empty when the item does not track stock). */
-export const inventoryItemSchema = catalogItemSchema.extend({ stock: z.array(itemStockLevelSchema) });
+/** `costPriceSen` is null for counter callers: cost price is backoffice-only. */
+export const inventoryItemSchema = catalogItemSchema.extend({
+  costPriceSen: senSchema.nullable(),
+  stock: z.array(itemStockLevelSchema),
+});
 export type InventoryItemDto = z.infer<typeof inventoryItemSchema>;
 
 const catalogItemBase = z.object({
