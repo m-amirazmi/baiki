@@ -59,14 +59,21 @@ async function openRepairList(page: Page) {
   await page.getByRole("link", { name: trRx("repairQueue.title") }).click();
 }
 
+/** Tile accessible names include the stats line, so match the model by its exact title text. */
+async function pickModel(page: Page, device: string) {
+  await page.getByRole("radio").filter({ has: page.getByText(device, { exact: true }) }).click();
+}
+
 async function fillIntake(page: Page, phone: string, name: string, device: string) {
   await page.getByRole("radio", { name: /Smartphones/ }).click();
   await audit(page, "intake step 1");
   await next(page);
   await page.getByRole("radio", { name: /Apple/ }).click();
-  await page.getByRole("radio", { name: device, exact: true }).click();
+  await pickModel(page, device);
   await next(page);
-  await page.getByLabel(trRx("intake.reportedIssue")).fill(`E2E-${RUN} cracked screen`);
+  await page.getByRole("checkbox", { name: "Screen crack" }).click();
+  await expect(page.getByRole("checkbox", { name: "Screen crack" })).toHaveAttribute("aria-checked", "true");
+  await page.getByLabel(trRx("intake.issueDetailOptional")).fill(`E2E-${RUN} cracked screen`);
   await audit(page, "intake step 3");
   await next(page);
   await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
@@ -85,7 +92,7 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.mouse.up();
   await expect(page.getByAltText(tr("intake.signature"))).toBeVisible();
   await next(page);
-  await expect(page.getByText(`E2E-${RUN} cracked screen`).first()).toBeVisible();
+  await expect(page.getByText(`Screen crack — E2E-${RUN} cracked screen`).first()).toBeVisible();
   await page.getByRole("button", { name: trRx("intake.createTicket") }).click();
   await expect(page.getByRole("heading", { name: tr("intake.ticketCreated") })).toBeVisible();
 }
@@ -213,6 +220,7 @@ async function main() {
       await expect(receipt.locator("svg")).toHaveCount(1);
       const text = (await receipt.innerText()).trim();
       expect(text).toContain(tr("receipt.scanToTrack"));
+      expect(text).toContain("Screen crack");
       ticketNumber = /R-\d{4}-\d{4}/.exec(text)?.[0] ?? "";
       if (!ticketNumber) throw new Error("synced receipt has no R-YYMM-XXXX number");
       await receipt.screenshot({ path: join(OUT, "receipt-80mm.png") });
@@ -267,9 +275,9 @@ async function main() {
       await page.getByRole("radio", { name: /Smartphones/ }).click();
       await next(page);
       await page.getByRole("radio", { name: /Apple/ }).click();
-      await page.getByRole("radio", { name: "iPhone 14", exact: true }).click();
+      await pickModel(page, "iPhone 14");
       await next(page);
-      await page.getByLabel(trRx("intake.reportedIssue")).fill("lookup");
+      await page.getByLabel(trRx("intake.issueDetailOptional")).fill("lookup");
       await next(page);
       await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
       await expect(page.getByLabel(trRx("intake.customerName"))).toHaveValue(customer, { timeout: 10_000 });

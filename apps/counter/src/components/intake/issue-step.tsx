@@ -16,7 +16,7 @@ export function IssueStep({ draft, onChange, tree }: TaxonomyStepProps) {
           <Textarea
             {...control}
             rows={4}
-            placeholder={t("intake.issuePlaceholder")}
+            placeholder={t(issues.length > 0 ? "intake.issueDetailPlaceholder" : "intake.issuePlaceholder")}
             value={draft.reportedIssue}
             onChange={(event) => onChange({ reportedIssue: event.target.value })}
           />

@@ -1,4 +1,4 @@
-import type { CategoryTree } from "@baiki/shared";
+import type { CategoryTree, RepairStats } from "@baiki/shared";
 import type { IntakeDraft } from "../../lib/intake-draft";
 
 export interface StepProps {
@@ -8,4 +8,6 @@ export interface StepProps {
 
 export interface TaxonomyStepProps extends StepProps {
   tree: CategoryTree[];
+  /** This outlet's repair counts; undefined while loading or offline. */
+  stats?: RepairStats;
 }

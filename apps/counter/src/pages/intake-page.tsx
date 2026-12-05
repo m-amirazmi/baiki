@@ -22,6 +22,7 @@ import {
 } from "../lib/intake-draft";
 import { enqueueIntake, processOutbox } from "../lib/outbox";
 import { useShopSettings, useTaxonomy, useTechnicians } from "../lib/queries";
+import { useRepairStats } from "../lib/use-repair-stats";
 import { useSession } from "../lib/session-context";
 import { uuidv7 } from "../lib/uuid";
 
@@ -31,6 +32,7 @@ export function IntakePage() {
   const taxonomy = useTaxonomy("REPAIR");
   const shop = useShopSettings();
   const technicians = useTechnicians(terminal.outlet.id);
+  const stats = useRepairStats(terminal.outlet.id).data;
 
   const [draft, setDraft] = useState<IntakeDraft>(EMPTY_DRAFT);
   const [step, setStep] = useState(0);
@@ -109,9 +111,9 @@ export function IntakePage() {
   const body = () => {
     switch (step) {
       case 0:
-        return <DeviceTypeStep tree={tree} draft={draft} onChange={patch} />;
+        return <DeviceTypeStep tree={tree} stats={stats} draft={draft} onChange={patch} />;
       case 1:
-        return <BrandModelStep tree={tree} draft={draft} onChange={patch} />;
+        return <BrandModelStep tree={tree} stats={stats} draft={draft} onChange={patch} />;
       case 2:
         return <IssueStep tree={tree} draft={draft} onChange={patch} />;
       case 3:
