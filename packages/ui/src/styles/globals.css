@@ -81,6 +81,8 @@
   --font-outfit: "Outfit Variable";
   --font-fira-code: "Fira Code Variable";
   --control-h: 3rem;
+  /* Counter top bar only: navigation is not the operational focus (design-system 1.1). */
+  --nav-control-h: 2.5rem;
 
   --background: #f5f5f7;
   --foreground: #1d1d1f;

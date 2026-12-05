@@ -18,7 +18,7 @@ export function CartSheet({ open, onOpenChange, quantity, totalSen, outletName, 
   const isPhone = useIsPhone();
   return (
     <>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card p-3">
+      <div className="fixed inset-x-0 bottom-(--bottom-nav-h) z-20 border-t bg-card p-3">
         <Button type="button" size="xl" className="w-full justify-between" data-testid="open-cart" onClick={() => onOpenChange(true)}>
           <span className="flex items-center gap-2">
             <ShoppingCartIcon />

@@ -30,10 +30,12 @@ export const enCommon = {
 } as const;
 
 export const enNav = {
-  "nav.operations": "Operations",
-  "nav.pos": "Point of sale",
-  "nav.intake": "Repair intake",
-  "nav.repairs": "Repair history",
+  "nav.sell": "Sell",
+  "nav.repair": "Repair",
+  "nav.tradeIn": "Trade-in",
+  "nav.records": "Records",
+  "nav.soon": "Soon",
+  "nav.modes": "Counter modes",
   "nav.menu": "Menu",
   "nav.collapse": "Collapse menu",
   "nav.expand": "Expand menu",
@@ -41,6 +43,7 @@ export const enNav = {
 } as const;
 
 export const enShell = {
+  "shell.appName": "Baiki POS",
   "shell.lockCounter": "Lock counter",
   "shell.staffMenu": "Staff menu",
   "shell.rebind": "Rebind terminal",

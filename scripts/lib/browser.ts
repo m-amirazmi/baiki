@@ -62,7 +62,7 @@ export async function newContext(
 export async function measureControls(page: Page, where: string): Promise<ControlIssue[]> {
   const found = await page.evaluate(() => {
     const nodes = document.querySelectorAll<HTMLElement>(
-      'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), [role=combobox], [data-slot="select-trigger"]',
+      'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), [role=combobox], [data-slot="select-trigger"], [data-slot="topbar-control"]',
     );
     return [...nodes]
       .filter((el) => el.offsetParent !== null && el.getAttribute("role") !== "checkbox" && el.getAttribute("role") !== "radio")
@@ -70,6 +70,8 @@ export async function measureControls(page: Page, where: string): Promise<Contro
         tag: el.tagName.toLowerCase(),
         slot: el.getAttribute("data-slot"),
         xl: el.classList.contains("h-14"),
+        // Counter top bar controls are 40px by design (docs/design-system.md 1.1).
+        topbar: el.getAttribute("data-slot") === "topbar-control",
         // PinPad keys (>= 64px) and photo thumbnails (image tiles) are deliberately larger than a control.
         exempt:
           (el.getAttribute("data-slot") === "pin-key" && el.getBoundingClientRect().height >= 64) ||
@@ -79,8 +81,8 @@ export async function measureControls(page: Page, where: string): Promise<Contro
       }));
   });
   return found
-    .filter((c) => c.height !== 48 && !(c.xl && c.height === 56) && !c.exempt)
-    .map(({ xl: _xl, exempt: _exempt, ...c }) => ({ where, ...c }));
+    .filter((c) => (c.topbar ? c.height !== 40 : c.height !== 48 && !(c.xl && c.height === 56) && !c.exempt))
+    .map(({ xl: _xl, exempt: _exempt, topbar: _topbar, ...c }) => ({ where, ...c }));
 }
 
 /** Distinct background colours of every visible field surface; the design system allows exactly one. */

@@ -13,27 +13,61 @@ Reference screenshots (supplied by the owner) show these screens: terminal bind 
 | Element | Rule |
 | :-- | :-- |
 | Theme | `counter` defaults to **dark**. Light is available through the DARK/LIGHT toggle. `admin` and `tracker` follow the system theme. The choice persists in `localStorage`. |
-| Brand accent | `#FFD100` (AfixGadget yellow): a 4px top bar on every app shell, sidebar active item, primary CTA in dark, focus ring. |
+| Brand accent | `#FFD100` (AfixGadget yellow): a 4px top bar on every app shell, active nav item (admin sidebar, counter tab underline), primary CTA in dark, focus ring. |
 | Corners | **Square everywhere**: `border-radius: 0 !important` on `*`. Never add `rounded-*`. |
 | Background | Page canvas uses `afix-grid-bg` (64px faint grid). Cards and panels sit on `bg-card` with a `border`. |
 | Accent bar | `afix-accent-bar` (3px yellow left border) on page headers, terminal and branch status cards, and summary blocks. |
 | Typography | **Outfit** (sans/heading) and **Fira Code** (mono). Self-hosted via `@fontsource-variable/outfit` and `@fontsource-variable/fira-code`. No CDN, no `next/font`. |
 | Headings | Page title: `text-2xl font-extrabold uppercase tracking-tight`. Section title: `text-sm font-bold uppercase tracking-wider`. Eyebrow/label: `text-xs font-semibold uppercase tracking-widest text-muted-foreground`. |
 | Mono usage | Money (`formatSen()` → `RM 150.00`), SKUs, IMEIs, ticket/receipt numbers, keyboard hints (`[0-9] • [BACKSPACE] • [ESC]`), status chips. |
-| Sidebar | Dark in **both** themes (`--sidebar` tokens). It has section groups (`OPERATIONS`, `MANAGEMENT`) and collapses to an icon rail. The footer holds the EN/MS + DARK/LIGHT toggles and `COLLAPSE MENU`. |
-| Header | Branch name + terminal name badge + `HQ` badge (left). Staff dropdown with role badge and a destructive `LOCK COUNTER` button (right). |
+| Sidebar | **Admin only.** Dark in **both** themes (`--sidebar` tokens). It has section groups (`OPERATIONS`, `MANAGEMENT`) and collapses to an icon rail. The footer holds the EN/MS + DARK/LIGHT toggles and `COLLAPSE MENU`. The counter has no sidebar (see 1.1). |
+| Header | Admin: branch name + `HQ` badge (left), staff dropdown with role badge (right). Counter: the compact top bar in 1.1. |
 
 ### Recurring patterns (build once in `@baiki/ui`)
 
 - **`StatusChip`**: small square dot + uppercase mono text (`■ TERMINAL ACTIVE`, `■ ACTIVATION REQUIRED`). Dot colour is semantic: green = ok, yellow = attention, red = error, muted = neutral.
 - **`SelectableTile`**: a large tap target with an icon box on the left, title + subtitle, and a check icon on the right when selected. Selected state: `border-foreground bg-muted`. Used for device type, brand, model, category, and technician pickers. **Prefer tiles over radios/selects for pickers.**
-- **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). States: current (accent border + bg), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
+- **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). One row on tablet and desktop, a 3-column grid on phones. States: current (accent border + bg), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
 - **`StickyFooterNav`**: `← Previous` (outline) on the left, `Continue →` (primary) on the right. Pinned to the bottom of the content column with `env(safe-area-inset-bottom)` padding.
 - **`SummaryPanel`**: the right-hand review column (`REVIEW REPAIR INTAKE`, `CURRENT SALE`). Label/value rows split by separators, with the total in bold and money in mono.
 - **`SegmentedToggle`**: joined buttons (`EN | MS`, `DARK | LIGHT`). The active segment is filled `primary`.
 - **`PageHeader`**: accent-bar card with eyebrow (`COUNTER SYSTEM • BAIKI POS`), title, description, and optional right-side actions or step counter.
 - **`EmptyState`**: a dashed-border box with a centred icon + muted sentence (`No ready repair tickets at this branch.`).
 - **Split auth screen** (bind/PIN): the left column holds the eyebrow chip, huge uppercase headline, status cards and registered-branch chips. The right column holds the form card. A yellow diagonal panel sits behind it. Footer shows the version on the left and keyboard hints on the right.
+
+### 1.1 Counter navigation (top bar, no sidebar)
+
+The counter has few destinations, and screen width belongs to the work area (cart, intake form, PinPad). It uses one compact top bar instead of `AppShell`'s sidebar:
+
+```
+[KT] Kuala Terengganu │ Sell │ Repair │ Trade-in │  🔍 Phone / IMEI / ticket │ Records │ ●Online │ AA ▾ │ 🔒
+```
+
+**Where things go.** Every counter feature fits one of four slots. A new feature becomes an action in an existing slot, not a new nav entry.
+
+| Slot | Holds | Rule |
+| :-- | :-- | :-- |
+| **Mode tabs** | Starting a new transaction: `Sell` (POS), `Repair`, `Trade-in`; later `Refund` if it needs its own screen | At most **4** tabs. Only things a customer walks up to the counter *to do*. |
+| **Global search** | Lookup by phone, IMEI/serial, ticket or receipt number. Results show the customer's repairs, purchases, warranty status and membership, with actions (`Collect & pay`, `Start warranty repair`, `Reprint`, stock at other branches) | Warranty and membership are **not** tabs. They live in search results and inside the Sell/Repair flows (attach member at checkout, warranty flag at intake). |
+| **Records** | One screen with its own tabs: `Sales`, `Repairs`, `Trade-ins` | Carries the unsynced-sales badge. |
+| **Staff menu** | Shift and cash drawer (float, cash in/out, end-of-day count), re-bind terminal, EN/MS, DARK/LIGHT | `LOCK COUNTER` stays its own icon button next to it. |
+
+The `Repair` tab opens on the **intake form** first. A section switch at the top of the page (`New intake` | `Repair list`) leads to the repair list (`Ready for pickup` with `Collect & pay`, `In progress`). The top bar also shows the AfixGadget logo and the app name (`Baiki POS`, from `lg` up) on the left.
+
+**Compact styling.** The bar is a quiet strip, not a toolbar. Navigation is not the operational focus, so its controls are deliberately smaller than the work area's:
+
+- Every bar control (tabs, search trigger, `Records`, staff menu trigger, lock) is **40px** (`h-(--nav-control-h)`) and carries `data-slot="topbar-control"`. This is the only exception to the 48px rule below 48px, and 40px is the floor. The E2E scripts measure these at exactly 40px.
+- One row, about 72px tall in total (40px controls + 16px padding top and bottom), flat: `bg-background` + `border-b`, no shadow, no filled background. At least 8px between controls.
+- Tabs are text only, `text-sm font-semibold`, ghost style. The active tab gets a 2px `primary` underline on the bar edge. No pills, no icons. Not-yet-built modes (`Trade-in`) show as a disabled tab with a `Soon` badge.
+- Search is a slim trigger that opens the search panel (a full-screen sheet on phones).
+- `Records` is icon-only below `xl` and lock below `2xl`, both with `aria-label`.
+- Connection status is a single square dot at the start of the staff menu button (green online, yellow syncing, red offline), with the text for screen readers and on hover. No `ONLINE` chip.
+- The staff menu trigger is an outline button (border all around) so it reads as a dropdown: connection dot, staff name (initials below `xl`), role badge. It never repeats the outlet, which is already on the left of the bar.
+- The active tab's 2px underline sits on the header's bottom edge (on the bottom bar's top edge on phones), not under the 40px control. The outlet badge is small, and the staff menu shows initials below `xl`. Icons are 16px.
+- Everything the bar opens (staff menu items, the search panel, its input and results) is normal work UI and keeps 48px.
+- Under 768px the mode tabs move to a bottom bar (40px tabs + safe-area padding) and search collapses to an icon.
+
+The bar is built in `apps/counter` (`CounterTopBar`). Admin keeps `AppShell`.
 
 ---
 
@@ -44,6 +78,7 @@ Reference screenshots (supplied by the owner) show these screens: terminal bind 
 | Token / size | Height | Used for |
 | :-- | :-- | :-- |
 | `--control-h` (**default**) | **48px** (`3rem`) | **Every** Input, Textarea min-height, Select trigger, Combobox, Button, IconButton (48×48), Toggle, SegmentedToggle, search box, Checkbox row hit area |
+| `--nav-control-h` | 40px (`2.5rem`) | **Counter top bar controls only** (section 1.1), marked `data-slot="topbar-control"` |
 | `xl` | 56px | At most **one** primary CTA per screen (`COMPLETE SALE`, `SIGN IN & BIND TERMINAL`, `CREATE TICKET`) |
 | PinPad key | ≥ 64px | PIN keypad keys only |
 
@@ -86,7 +121,7 @@ All text-entry and choice controls (`Input`, `Textarea`, `Select` trigger, `Comb
 
 Counters run on PCs, iPads/Android tablets and phones. Design for fingers first, with full keyboard parity.
 
-1. **Hit targets** are at least 48×48px, with at least 8px between adjacent targets. PinPad keys are at least 64px.
+1. **Hit targets** are at least 48×48px, with at least 8px between adjacent targets. PinPad keys are at least 64px. The only smaller targets are the 40px counter top bar controls (section 1.1).
 2. **No iOS zoom:** input font-size is at least 16px (`text-base`).
 3. **Correct keyboards:** `inputMode="numeric"` for PIN and sen amounts, `inputMode="tel"` for phone, `inputMode="email"` for email, `inputMode="none"` + `autoFocus` for barcode wedge fields.
 4. `touch-action: manipulation` on all interactive elements (removes double-tap delay). Use `select-none` on keypads and tiles.
@@ -98,11 +133,11 @@ Counters run on PCs, iPads/Android tablets and phones. Design for fingers first,
 
 ### Responsive layout
 
-| Width | Sidebar | Side panel (review / cart) | Stepper | Footer actions |
-| :-- | :-- | :-- | :-- | :-- |
-| ≥ 1280px (`xl`) | Full, labelled | Fixed right column | All steps visible | Sticky bottom of content |
-| 768–1279px (`md`–`lg`) | Icon rail | Collapsible bottom sheet with a summary bar (total + CTA) | All steps, compact labels | Sticky |
-| < 768px | Off-canvas drawer (hamburger in header) | Bottom sheet trigger bar | Horizontal scroll, current step centred | Sticky, full-width buttons |
+| Width | Admin sidebar | Counter top bar | Side panel (review / cart) | Stepper | Footer actions |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| ≥ 1280px (`xl`) | Full, labelled | Tabs + search field + staff name | Fixed right column | All steps visible | Sticky bottom of content |
+| 768–1279px (`md`–`lg`) | Icon rail | Tabs + slim search, staff initials | Collapsible bottom sheet with a summary bar (total + CTA) | All steps, compact labels | Sticky |
+| < 768px | Off-canvas drawer (hamburger in header) | Tabs in a bottom bar, search as an icon | Bottom sheet trigger bar | 3-column grid, all steps visible, labels wrap | Sticky, full-width buttons |
 
 Tile grids are `grid-cols-1 sm:grid-cols-2 xl:grid-cols-3` for brand/model and `xl:grid-cols-4` for categories.
 
@@ -115,7 +150,7 @@ The counter keeps selling and taking intakes when the shop Wi-Fi drops.
 1. **PWA shell:** `vite-plugin-pwa` (`registerType: "autoUpdate"`) precaches the app shell, self-hosted fonts and icons. `apps/counter` ships an installable manifest (name `Baiki Counter`, theme colour `#111114`). `apps/tracker` precaches its shell only.
 2. **Local read cache (Dexie):** catalog items, taxonomy, outlets, shop settings (incl. `tncContent`), the active staff list and recent ready repairs are mirrored into IndexedDB. Screens read Dexie first and TanStack Query revalidates in the background (`networkMode: "offlineFirst"`).
 3. **Outbox writes:** repair intake and POS checkout are written to a Dexie outbox with a client-generated `clientMutationId` (UUIDv7), then replayed in order when online. The server is already idempotent on `clientMutationId`. UI states: `QUEUED` → `SYNCING` → `SYNCED` | `FAILED` (with a retry action).
-4. **Connection indicator:** `useOnlineStatus()` + a header `ConnectionIndicator` (a `StatusChip` showing `ONLINE` / `OFFLINE` / `SYNCING 3`). Offline status never blocks the screen with a modal.
+4. **Connection indicator:** `useOnlineStatus()` + a header connection status (admin: `ConnectionIndicator` chip showing `ONLINE` / `OFFLINE` / `SYNCING 3`; counter: a single coloured dot, see 1.1). Offline status never blocks the screen with a modal.
 5. **Server-only actions** must show a clear disabled state with an explanatory line, never a silent failure or a spinner that never ends. These actions are PIN unlock, manager-PIN approval (discount, void, adjustment), cross-branch live stock, voids, terminal bind and staff CRUD. In V1 PIN verification stays server-side: an already-unlocked shift continues offline, but a locked terminal needs the network to unlock.
 6. **Receipts print from local data.** `ThermalReceipt80mm` renders from the outbox payload, so printing works offline. An offline receipt shows a `PENDING SYNC` mark and a provisional local number until the server assigns `R-`/`S-` numbers.
 7. **Loading states** use `Skeleton` with the real control dimensions (48px), so layout never jumps.
@@ -403,7 +438,7 @@ Each app's `src/styles.css` contains only `@import "@baiki/ui/styles.css";` plus
 
 **Baiki primitives** (`packages/ui/src/components/`, each < 150 lines):
 - Forms: `FormField`, `CurrencyInput` (integer sen), `PhoneInput` (`601…` normaliser), `BarcodeScannerInput` + `useBarcodeScanner`
-- Layout: `AppShell` (top bar + header + `SidebarNav` + content), `PageHeader`, `SummaryPanel`, `StickyFooterNav`, `EmptyState`
+- Layout: `AppShell` (top bar + header + `SidebarNav` + content; admin only, the counter uses its own `CounterTopBar` from 1.1), `PageHeader`, `SummaryPanel`, `StickyFooterNav`, `EmptyState`
 - Selection: `SelectableTile`, `StepperTabs`, `SegmentedToggle`
 - Status: `StatusChip`, `StatusBadge` (repair/sale statuses), `ConnectionIndicator`
 - Security: `PinPad` (64px keys, masked boxes, lockout countdown, keyboard parity), `ManagerPinModal`

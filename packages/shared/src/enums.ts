@@ -29,6 +29,8 @@ export const REPAIR_STATUSES = [
   "CANCELLED",
 ] as const;
 export type RepairStatus = (typeof REPAIR_STATUSES)[number];
+/** Tickets still being worked on: not yet ready for pickup, collected or cancelled. */
+export const OPEN_REPAIR_STATUSES = ["INTAKE", "DIAGNOSING", "WAITING_PARTS", "IN_REPAIR"] as const satisfies readonly RepairStatus[];
 
 export const ATTACHMENT_STAGES = ["INTAKE", "DIAGNOSTIC", "AFTER_REPAIR"] as const;
 export type AttachmentStage = (typeof ATTACHMENT_STAGES)[number];

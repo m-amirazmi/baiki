@@ -10,6 +10,7 @@ import { IssueStep } from "../components/intake/issue-step";
 import { SummaryStep } from "../components/intake/summary-step";
 import { TermsSignatureStep } from "../components/intake/terms-signature-step";
 import { OfflineNotice } from "../components/offline-notice";
+import { RepairSubNav } from "../components/repairs/repair-sub-nav";
 import {
   buildIntakePayload,
   deviceLabel as labelFor,
@@ -85,7 +86,14 @@ export function IntakePage() {
   };
 
   if (submittedId && shop.data) {
-    return <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={reset} />;
+    return (
+      <div className="flex flex-col">
+        <div className="mx-auto w-full max-w-3xl px-4 pt-4 md:px-6 md:pt-6">
+          <RepairSubNav />
+        </div>
+        <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={reset} />
+      </div>
+    );
   }
 
   const rows = [
@@ -121,11 +129,10 @@ export function IntakePage() {
         <PageHeader
           eyebrow={t("intake.eyebrow")}
           title={t("intake.title")}
-          actions={
-            <span className="font-mono text-sm uppercase text-muted-foreground">
-              {t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}
-            </span>
+          description={
+            <span className="font-mono text-sm uppercase">{t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}</span>
           }
+          actions={<RepairSubNav />}
         />
         <StepperTabs steps={INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }))} current={step} onStepClick={setStep} />
       </div>

@@ -19,6 +19,7 @@ import { usePosCheckout } from "../lib/use-pos-checkout";
 import { usePosScan } from "../lib/use-pos-scan";
 import { useShopSettings } from "../lib/queries";
 import { useSession } from "../lib/session-context";
+import { useTicketPreload } from "../lib/use-ticket-preload";
 
 export function PosPage() {
   const { t } = useT();
@@ -99,6 +100,11 @@ export function PosPage() {
     },
     [dispatch],
   );
+  const excluded = useMemo(
+    () => new Set([...reservations.ticketIds, ...cart.lines.flatMap((l) => (l.lineType === "REPAIR_TICKET" ? [l.repairTicketId] : []))]),
+    [reservations.ticketIds, cart.lines],
+  );
+  useTicketPreload({ rows: ready.data?.rows, excludeIds: excluded, dispatch, onNotice: setScanNotice });
   const modalOpen = readyOpen || serialItem !== null || stockItem !== null || approval.open || cartOpen;
   usePosScan({
     enabled: !modalOpen,
@@ -136,7 +142,6 @@ export function PosPage() {
       onCheckout={() => void checkout.submit()}
     />
   );
-  const excluded = new Set([...reservations.ticketIds, ...cart.lines.flatMap((l) => (l.lineType === "REPAIR_TICKET" ? [l.repairTicketId] : []))]);
   const serialExcluded = new Set(cart.lines.flatMap((l) => (l.lineType === "RETAIL" && l.serializedUnitId ? [l.serializedUnitId] : [])));
 
   return (

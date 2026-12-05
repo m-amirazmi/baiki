@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import {
   customers,
@@ -12,6 +12,7 @@ import {
 import {
   generateRepairToken,
   normalizeMyPhone,
+  OPEN_REPAIR_STATUSES,
   TRACKING_TOKEN_CONFLICT,
   type CounterTechnicianDto,
   type CreateRepairInput,
@@ -205,6 +206,7 @@ export async function listRepairs(actor: RepairActor, q: RepairListQuery): Promi
   const conds: (SQL | undefined)[] = [];
   if (outletId) conds.push(eq(repairTickets.outletId, outletId));
   if (q.status) conds.push(eq(repairTickets.status, q.status));
+  if (q.open) conds.push(inArray(repairTickets.status, OPEN_REPAIR_STATUSES));
   if (q.search) conds.push(searchCondition(q.search));
   const where = and(...conds);
   const base = db

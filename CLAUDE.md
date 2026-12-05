@@ -54,7 +54,8 @@ to `scripts/.out/`. Demo PINs: 1111 owner, 2222 KT manager, 3333 KT front desk, 
 
 - Import controls from `@baiki/ui`; never hand-roll `<button>`, `<input>` or `<select>` in `apps/*`.
 - Semantic tokens only (`bg-primary`, `bg-field`, `text-muted-foreground`, …). No raw hex or Tailwind palette colours in `apps/*`.
-- Every control is `h-(--control-h)` (48px). Exceptions: one `xl` (56px) CTA per screen, PinPad keys (≥ 64px), photo thumbnails. Every field uses `fieldVariants` (one field surface). The E2E scripts measure both.
+- Every control is `h-(--control-h)` (48px). Exceptions: one `xl` (56px) CTA per screen, PinPad keys (≥ 64px), photo thumbnails, and the counter top bar (40px `--nav-control-h`). Every field uses `fieldVariants` (one field surface). The E2E scripts measure both.
+- Counter has no sidebar: one compact top bar (mode tabs, global search, Records, staff menu). The Repair tab opens on intake, with the repair list second. New counter features go into one of those slots, not a new nav entry (`docs/design-system.md` 1.1).
 - Touch first: ≥ 48px targets, no hover-only affordances, dialogs become full-screen sheets under 768px.
 - Every visible string goes through `t()` (`useT()`); keys live in `packages/shared/src/i18n/en/*.ts`, with MS in `ms/`. Store sentence case; uppercase comes from CSS.
 - Components stay small (< 200 lines). TanStack Router route files export only `Route`; pages live in `src/pages/`, pieces in `src/components/`.

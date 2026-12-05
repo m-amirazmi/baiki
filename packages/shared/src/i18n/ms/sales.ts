@@ -1,7 +1,6 @@
 import type { enSales } from "../en/sales";
 
 export const msSales: Record<keyof typeof enSales, string> = {
-  "nav.sales": "Sejarah jualan",
   "sales.eyebrow": "Sistem kaunter • Jualan",
   "sales.title": "Sejarah jualan",
   "sales.searchLabel": "Cari jualan",

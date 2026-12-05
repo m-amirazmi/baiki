@@ -7,6 +7,7 @@ import { enTrack } from "./en/track";
 import { enPos } from "./en/pos";
 import { enRepairs } from "./en/repairs";
 import { enSales } from "./en/sales";
+import { enCounter } from "./en/counter";
 
 /** Source of truth for translation keys. Values are sentence case; uppercase comes from CSS only. */
 export const en = {
@@ -23,6 +24,7 @@ export const en = {
   ...enRepairs,
   ...enPos,
   ...enSales,
+  ...enCounter,
   ...enTrack,
   ...enAdmin,
 } as const;

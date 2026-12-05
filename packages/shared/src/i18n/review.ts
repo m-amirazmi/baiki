@@ -11,8 +11,6 @@ const MS_FROM_LEGACY: readonly TranslationKey[] = [
   "common.status",
   "common.imei",
   "common.technician",
-  "nav.operations",
-  "nav.pos",
   "shell.lockCounter",
   "bind.terminalStatus",
   "bind.terminalActive",

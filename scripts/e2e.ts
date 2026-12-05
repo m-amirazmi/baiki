@@ -50,7 +50,14 @@ async function audit(page: Page, where: string) {
 const next = (page: Page) => page.getByRole("button", { name: trRx("common.continue") }).click();
 const outboxState = (page: Page, state: "QUEUED" | "SYNCING" | "SYNCED" | "FAILED") =>
   page.locator(`[data-testid="outbox-state"][data-state="${state}"]`);
-const navLink = (page: Page, key: "nav.intake" | "nav.repairs" | "nav.pos" | "nav.sales") => page.getByRole("link", { name: trRx(key) }).first();
+const navLink = (page: Page, key: "nav.sell" | "nav.repair" | "nav.records") => page.getByRole("link", { name: trRx(key) }).first();
+/** The Repair tab opens on the intake form. */
+const openIntake = (page: Page) => navLink(page, "nav.repair").click();
+/** Repair tab -> Repair list (second section). */
+async function openRepairList(page: Page) {
+  await navLink(page, "nav.repair").click();
+  await page.getByRole("link", { name: trRx("repairQueue.title") }).click();
+}
 
 async function fillIntake(page: Page, phone: string, name: string, device: string) {
   await page.getByRole("radio", { name: /Smartphones/ }).click();
@@ -193,7 +200,10 @@ async function main() {
       await unlockWithPin(page, "3333");
     });
     await step("intake 6 steps + create ticket", page, async () => {
-      await navLink(page, "nav.intake").click();
+      await expect(page.getByRole("button", { name: trRx("nav.tradeIn") })).toBeDisabled();
+      const bar = await page.getByTestId("counter-top-bar").boundingBox();
+      if (!bar || bar.height > 76) throw new Error(`top bar is ${bar?.height ?? "?"}px tall (max 76)`);
+      await openIntake(page);
       await fillIntake(page, phone, customer, "iPhone 14");
       await audit(page, "intake receipt");
     });
@@ -217,8 +227,17 @@ async function main() {
       const url = await page.getByTestId("tracking-qr").getAttribute("data-tracking-url");
       expect(url?.endsWith(`/r/${stored}`)).toBe(true);
     });
+    await step("global search finds the ticket", page, async () => {
+      await page.getByRole("button", { name: tr("search.trigger"), exact: true }).click();
+      await page.getByRole("dialog").getByLabel(trRx("search.label")).fill(ticketNumber);
+      await expect(page.getByTestId("search-results").getByText(ticketNumber)).toBeVisible({ timeout: 15_000 });
+      await audit(page, "global search");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
     await step("repair history + detail drawer", page, async () => {
-      await navLink(page, "nav.repairs").click();
+      await navLink(page, "nav.records").click();
+      await page.getByRole("tab", { name: trRx("records.tabRepairs") }).click();
       await page.getByLabel(trRx("repairs.searchLabel")).fill(ticketNumber);
       const row = page.getByRole("row", { name: new RegExp(ticketNumber) });
       await expect(row).toBeVisible();
@@ -244,7 +263,7 @@ async function main() {
         await page.waitForTimeout(400);
       }
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await navLink(page, "nav.intake").click();
+      await openIntake(page);
       await page.getByRole("radio", { name: /Smartphones/ }).click();
       await next(page);
       await page.getByRole("radio", { name: /Apple/ }).click();
@@ -254,12 +273,12 @@ async function main() {
       await next(page);
       await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
       await expect(page.getByLabel(trRx("intake.customerName"))).toHaveValue(customer, { timeout: 10_000 });
-      await navLink(page, "nav.repairs").click();
+      await openRepairList(page);
     });
     await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {
-      await navLink(page, "nav.intake").click();
+      await openIntake(page);
       await context.setOffline(true);
-      await expect(page.getByText(new RegExp(`^${tr("connection.offline")}`, "i")).first()).toBeVisible();
+      await expect(page.getByTestId("connection-dot")).toHaveAttribute("data-state", "OFFLINE");
       await fillIntake(page, `01${RUN.split("").reverse().join("")}`, `E2E Offline ${RUN}`, "iPhone 15 Pro");
       await expect(outboxState(page, "QUEUED")).toBeVisible();
       await expect(page.getByTestId("pending-sync")).toBeVisible();
@@ -309,18 +328,24 @@ async function main() {
       await apiSend(page, "PATCH", `/api/repairs/${readyId}/status`, { status: "DIAGNOSING" });
       await apiSend(page, "PATCH", `/api/repairs/${readyId}/status`, { status: "READY" });
     });
-    await step("POS: barcode scan adds the glass line", page, async () => {
-      await navLink(page, "nav.pos").click();
+    await step("repair list: Collect & pay puts the ready ticket in the cart", page, async () => {
+      await openRepairList(page);
+      const row = page.getByTestId("ready-queue").getByRole("row", { name: new RegExp(ticketNumber) });
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await audit(page, "repair queue");
+      await row.getByRole("button", { name: trRx("search.collectPay") }).click();
       await expect(page.getByTestId("catalog-tile").first()).toBeVisible({ timeout: 15_000 });
+      await expect(cartLines(page)).toHaveCount(1);
+      await expect(cartLines(page).first()).toContainText(ticketNumber);
+      expect(new URL(page.url()).searchParams.has("ticket")).toBe(false);
+    });
+    await step("POS: barcode scan adds the glass line", page, async () => {
       glassBefore = await glassStock(page);
       await scanGlass(page);
-      await expect(cartLines(page)).toHaveCount(1);
-      await expect(cartLines(page).first()).toContainText("RM 25.00");
+      await expect(cartLines(page)).toHaveCount(2);
+      await expect(cartLines(page).filter({ hasText: "RM 25.00" })).toHaveCount(1);
     });
     await step("POS: mixed cart (ready repair + glass), CASH exact, 80mm receipt", page, async () => {
-      await page.getByTestId("open-ready-repairs").click();
-      await page.getByTestId("ready-repairs").getByRole("radio", { name: new RegExp(ticketNumber) }).click();
-      await expect(cartLines(page)).toHaveCount(2);
       await page.getByRole("button", { name: tr("pos.exact") }).click();
       await audit(page, "pos cart");
       await page.getByRole("button", { name: tr("pos.completeSale") }).click();
@@ -350,7 +375,7 @@ async function main() {
       await expect(cartLines(page)).toHaveCount(0);
     });
     await step("sales history + manager-PIN void restores stock and reopens the repair", page, async () => {
-      await navLink(page, "nav.sales").click();
+      await navLink(page, "nav.records").click();
       await audit(page, "sales");
       const row = page.getByRole("row", { name: new RegExp(saleNumber) });
       await expect(row).toBeVisible({ timeout: 15_000 });
@@ -368,7 +393,7 @@ async function main() {
         await page.keyboard.press("Escape");
         await page.waitForTimeout(400);
       }
-      await navLink(page, "nav.pos").click();
+      await navLink(page, "nav.sell").click();
       await expect(page.getByTestId("catalog-tile").first()).toBeVisible({ timeout: 15_000 });
       await context.setOffline(true);
       await expect(page.locator('[data-sku="RET-USED-IP13"] button').first()).toBeDisabled();
@@ -392,12 +417,16 @@ async function main() {
     });
     await step("locale toggle switches UI and persists across reload", page, async () => {
       const other = LOCALE === "EN" ? "MS" : "EN";
-      await page.getByRole("radio", { name: other, exact: true }).click();
+      const switchLanguage = async () => {
+        await page.getByRole("button", { name: /^(Staff menu|Menu staf)$/ }).click();
+        await page.getByRole("menuitem", { name: /^(Switch language|Tukar bahasa)/ }).click();
+      };
+      await switchLanguage();
       await expect(page.locator("html")).toHaveAttribute("lang", other.toLowerCase());
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("lang", other.toLowerCase());
       expect(await page.evaluate(() => window.localStorage.getItem("baiki-locale"))).toBe(other);
-      await page.getByRole("radio", { name: LOCALE, exact: true }).click();
+      await switchLanguage();
       await expect(page.locator("html")).toHaveAttribute("lang", LOCALE.toLowerCase());
     });
     await step("PWA manifest + icons", page, () => checkPwa(page));

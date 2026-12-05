@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { SalesPage } from "../pages/sales-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Old sidebar destination; sales history now lives under Records. */
 export const Route = createFileRoute("/sales")({
-  component: SalesPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/records", search: { tab: "sales" }, replace: true });
+  },
 });

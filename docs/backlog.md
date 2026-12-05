@@ -4,13 +4,15 @@ Known gaps after the initial build (phases 0A to 5D, history in git). Remove an 
 
 ## UI and user flow
 
+- Counter features planned for the top bar slots, not built: trade-in (shown as a disabled tab), refund/return, warranty and membership in the global search results, shift and cash drawer.
+- The POS cart is in memory only, so switching to another tab (or Collect & pay from the repair queue) drops a cart in progress.
 - Admin header on phones truncates the name/role to one letter ("O…").
 - Inactive staff still hold their PIN: PINs are unique per branch including `INACTIVE` users, so a PIN can never be reused.
 - Staff assigned to an inactive outlet show "-" as their branch.
 - No UI to restock `DEFECTIVE` serials, no password reset, no cancel from the tech workbench.
 - `FAILED` sales in the counter outbox cannot be dismissed.
 - The reprint-required notice borrows `border-primary` because there is no warning token.
-- `ResponsiveModal`, `ThemeToggle` and `OfflineNotice` are duplicated in counter and admin; they belong in `@baiki/ui`.
+- `ResponsiveModal` and `OfflineNotice` are duplicated in counter and admin; they belong in `@baiki/ui`.
 - Admin item pickers load an unpaged item list; the counter catalog is capped at 10k items.
 - Tracker is online-only.
 

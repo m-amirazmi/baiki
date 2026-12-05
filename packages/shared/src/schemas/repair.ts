@@ -52,6 +52,8 @@ export type CreateRepairInput = z.infer<typeof createRepairSchema>;
 export const repairListQuerySchema = paginationQuerySchema.extend({
   outletId: uuidSchema.optional(),
   status: repairStatusSchema.optional(),
+  /** Only tickets still being worked on (`OPEN_REPAIR_STATUSES`). */
+  open: z.stringbool().optional(),
   search: z.string().trim().min(1).optional(),
 });
 export type RepairListQuery = z.infer<typeof repairListQuerySchema>;

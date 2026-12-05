@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@baiki/db";
 import { customers, repairAttachments, repairStatusLogs, repairTickets, shopSettings } from "@baiki/db/schema";
-import type { RepairDetail, RepairsPage } from "@baiki/shared";
+import { OPEN_REPAIR_STATUSES, type RepairDetail, type RepairsPage } from "@baiki/shared";
 import { bindTerminal, COUNTER_ORIGIN, type Jar, json, outletIdByCode, req, unlock } from "../../test/helpers";
 
 const SIG = "data:image/png;base64,iVBORw0KGgo=";
@@ -174,6 +174,9 @@ describe("history", () => {
     }
     expect((await search(`Zed${run}`, "&status=READY")).total).toBe(0);
     expect((await search(`Zed${run}`, "&status=INTAKE")).total).toBeGreaterThan(0);
+    expect((await search(`Zed${run}`, "&open=true")).items.map((i) => i.id)).toContain(r.id);
+    const open = await json<RepairsPage>(await call("GET", "/repairs?open=true&pageSize=100"));
+    expect(open.items.every((i) => (OPEN_REPAIR_STATUSES as readonly string[]).includes(i.status))).toBe(true);
     const p = await json<RepairsPage>(await call("GET", "/repairs?pageSize=1&page=1"));
     expect(p.items).toHaveLength(1);
     expect(p.total).toBeGreaterThan(1);

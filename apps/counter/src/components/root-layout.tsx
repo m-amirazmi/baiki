@@ -4,7 +4,7 @@ import { Button, Skeleton, useT } from "@baiki/ui";
 import { RefreshCwIcon } from "lucide-react";
 import { meQuery } from "../lib/queries";
 import { SessionProvider } from "../lib/session";
-import { CounterShell } from "./counter-shell";
+import { CounterTopBar } from "./top-bar/counter-top-bar";
 import { OfflineNotice } from "./offline-notice";
 import { PinLockOverlay } from "./pin-lock-overlay";
 
@@ -44,9 +44,9 @@ export function RootLayout() {
 
   return (
     <SessionProvider value={{ terminal: me.terminal, staff: me.staff }}>
-      <CounterShell>
+      <CounterTopBar>
         <Outlet />
-      </CounterShell>
+      </CounterTopBar>
     </SessionProvider>
   );
 }

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   Badge,
   Button,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,37 +10,66 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   useT,
+  useTheme,
 } from "@baiki/ui";
-import { ChevronDownIcon, UserRoundIcon } from "lucide-react";
+import { ChevronDownIcon, LanguagesIcon, LinkIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useSession, useTerminalName } from "../lib/session-context";
+import { usePendingCount } from "../lib/use-outbox";
+import { ConnectionDot } from "./top-bar/connection-dot";
+import { TOPBAR_SLOT, topbarControl } from "./top-bar/topbar-control";
 
-/** Active staff, role badge and terminal details. Locking lives in its own destructive button. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+
+/** Connection dot, active staff name + role. The outlet is already on the left of the bar. Locking lives in its own button. */
 export function StaffMenu() {
-  const { t } = useT();
+  const { t, locale, setLocale } = useT();
+  const { resolvedTheme, setTheme } = useTheme();
   const { staff, terminal } = useSession();
   const terminalName = useTerminalName(terminal.terminalId);
+  const pending = usePendingCount();
+  const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" aria-label={t("shell.staffMenu")}>
-          <UserRoundIcon />
-          <span className="max-w-32 truncate max-md:hidden">{staff.name}</span>
-          <Badge variant="outline" className="max-lg:hidden">
+        <Button type="button" variant="outline" data-slot={TOPBAR_SLOT} aria-label={t("shell.staffMenu")} className={cn(topbarControl, "gap-1.5")}>
+          <ConnectionDot pendingCount={pending} />
+          <span className="font-mono xl:hidden">{initials(staff.name)}</span>
+          <span className="max-w-32 truncate max-xl:hidden">{staff.name}</span>
+          <Badge variant="outline" className="max-xl:hidden">
             {t(`role.${staff.role}`)}
           </Badge>
-          <ChevronDownIcon />
+          <ChevronDownIcon className="max-md:hidden" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel className="flex flex-col gap-1 normal-case">
           <span className="text-base font-bold">{staff.name}</span>
           <span className="font-mono text-xs text-muted-foreground">
-            {t(`role.${staff.role}`)} • {terminalName} • {terminal.outlet.code}
+            {t(`role.${staff.role}`)} • {terminalName}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setLocale(locale === "EN" ? "MS" : "EN")}>
+          <LanguagesIcon />
+          {t("common.switchLanguage")}
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{locale === "EN" ? "MS" : "EN"}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setTheme(nextTheme)}>
+          {nextTheme === "dark" ? <MoonIcon /> : <SunIcon />}
+          {nextTheme === "dark" ? t("common.switchToDark") : t("common.switchToLight")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/bind">{t("shell.rebind")}</Link>
+          <Link to="/bind">
+            <LinkIcon />
+            {t("shell.rebind")}
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

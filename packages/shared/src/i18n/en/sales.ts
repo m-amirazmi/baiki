@@ -1,5 +1,4 @@
 export const enSales = {
-  "nav.sales": "Sales history",
   "sales.eyebrow": "Counter system • Sales",
   "sales.title": "Sales history",
   "sales.searchLabel": "Search sales",

@@ -1,7 +1,7 @@
 export const enIntake = {
   "intake.step.device": "Device type",
   "intake.step.model": "Brand & model",
-  "intake.step.issue": "Issue",
+  "intake.step.issue": "Issues",
   "intake.step.customer": "Customer",
   "intake.step.terms": "Tech & terms",
   "intake.step.summary": "Summary",
