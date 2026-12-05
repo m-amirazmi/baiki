@@ -31,6 +31,7 @@ export function toShopSettingsDto(row: ShopRow): ShopSettings {
     receiptFooter: row.receiptFooter,
     tncContent: row.tncContent,
     currency: row.currency,
+    repairWarrantyDays: row.repairWarrantyDays,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -99,6 +100,7 @@ export async function updateShopSettings(input: UpdateShopSettingsInput): Promis
   if (input.receiptHeader !== undefined) patch.receiptHeader = input.receiptHeader;
   if (input.receiptFooter !== undefined) patch.receiptFooter = input.receiptFooter;
   if (input.tncContent !== undefined) patch.tncContent = input.tncContent;
+  if (input.repairWarrantyDays !== undefined) patch.repairWarrantyDays = input.repairWarrantyDays;
   const [row] = await db
     .update(shopSettings)
     .set({ ...patch, updatedAt: new Date() })

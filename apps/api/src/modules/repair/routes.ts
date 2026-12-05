@@ -43,11 +43,11 @@ const toActor = (c: CounterCtx): RepairActor => ({ staffId: c.staffId, role: c.s
 
 export const repairRoutes = new Elysia({ name: "repair-routes", cookie: counterCookieConfig })
   .use(guards)
-  .get("/customers/lookup", async ({ query }) => ({ customer: await lookupCustomer(query.phone) }), {
+  .get("/customers/lookup", ({ query }) => lookupCustomer(query.phone), {
     counterAuth: true,
     query: customerLookupQuerySchema,
     response: { 200: customerLookupResultSchema, 400: err, 401: err, 403: err },
-    detail: { tags, summary: "Look up a repeat customer by phone (autofill)" },
+    detail: { tags, summary: "Customer by phone with known devices, open tickets, history and stats (all outlets)" },
   })
   .get("/counter/repair-stats", async ({ outletId }) => repairStatsForOutlet(outletId), {
     counterAuth: true,

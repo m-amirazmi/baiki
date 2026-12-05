@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { ATTACHMENT_STAGES, REPAIR_LINE_TYPES, REPAIR_STATUSES, USER_ROLES } from "../enums";
+import { ATTACHMENT_STAGES, KNOWN_DEVICE_SOURCES, REPAIR_LINE_TYPES, REPAIR_STATUSES, USER_ROLES } from "../enums";
 import {
   clientMutationIdSchema,
   isoDateTimeSchema,
@@ -16,6 +16,9 @@ import { clientTrackingTokenSchema, REPAIR_TOKEN_REGEX } from "../tokens";
 export const repairStatusSchema = z.enum(REPAIR_STATUSES);
 export const attachmentStageSchema = z.enum(ATTACHMENT_STAGES);
 
+/** 409 code when `reworkOfTicketId` is not the same customer's COMPLETED ticket inside the warranty window. */
+export const REWORK_NOT_ELIGIBLE = "REWORK_NOT_ELIGIBLE";
+
 /** ~200KB of base64 data URL. */
 const SIGNATURE_MAX_CHARS = 270_000;
 
@@ -31,6 +34,8 @@ export const createRepairSchema = z.object({
   modelId: uuidSchema.nullable().optional(),
   /** Optional technician (same outlet) pre-assigned at intake. */
   assignedTechId: uuidSchema.nullable().optional(),
+  /** Warranty rework: a COMPLETED ticket of the same customer still inside `repairWarrantyDays` at `signedAt`. */
+  reworkOfTicketId: uuidSchema.nullable().optional(),
   deviceLabel: z.string().trim().min(1),
   imeiOrSerial: nullableTrimmed.optional(),
   passcode: nullableTrimmed.optional(),
@@ -165,8 +170,69 @@ export const customerSchema = z.object({
 });
 export type CustomerDto = z.infer<typeof customerSchema>;
 
-export const customerLookupResultSchema = z.object({ customer: customerSchema.nullable() });
+/** A ticket as shown in a customer's history; across all outlets, so no money or tokens. */
+export const customerTicketSummarySchema = z.object({
+  id: uuidSchema,
+  ticketNumber: z.string(),
+  outletId: uuidSchema,
+  outletName: z.string(),
+  deviceLabel: z.string(),
+  status: repairStatusSchema,
+  createdAt: isoDateTimeSchema,
+  completedAt: isoDateTimeSchema.nullable(),
+});
+export type CustomerTicketSummary = z.infer<typeof customerTicketSummarySchema>;
+
+export const reworkEligibilitySchema = z.object({
+  ticketId: uuidSchema,
+  ticketNumber: z.string(),
+  completedAt: isoDateTimeSchema,
+  expiresAt: isoDateTimeSchema,
+});
+export type ReworkEligibility = z.infer<typeof reworkEligibilitySchema>;
+
+/** A device derived from the customer's tickets and serialized purchases. */
+export const knownDeviceSchema = z.object({
+  /** IMEI when present, else `model:<modelId>`, else `label:<deviceLabel>`. */
+  key: z.string(),
+  /** PURCHASE wins when a ticket and a sale share the IMEI. */
+  source: z.enum(KNOWN_DEVICE_SOURCES),
+  categoryId: uuidSchema.nullable(),
+  brandId: uuidSchema.nullable(),
+  modelId: uuidSchema.nullable(),
+  deviceLabel: z.string(),
+  imeiOrSerial: z.string().nullable(),
+  /** Latest ticket createdAt or sale date. */
+  lastSeenAt: isoDateTimeSchema,
+  purchasedAt: isoDateTimeSchema.nullable(),
+  lastTicket: customerTicketSummarySchema.nullable(),
+  /** Set when the latest COMPLETED ticket for this device is inside the warranty window right now. */
+  rework: reworkEligibilitySchema.nullable(),
+});
+export type KnownDevice = z.infer<typeof knownDeviceSchema>;
+
+export const customerStatsSchema = z.object({
+  /** Tickets plus completed sales that did not settle a ticket. */
+  visits: z.number().int(),
+  /** Completed sales plus deposits taken on tickets those sales settled. */
+  totalSpentSen: senSchema,
+});
+export type CustomerStats = z.infer<typeof customerStatsSchema>;
+
+export const customerLookupResultSchema = z.object({
+  customer: customerSchema.nullable(),
+  /** Newest first, at most 8. */
+  devices: z.array(knownDeviceSchema),
+  /** Status in OPEN_REPAIR_STATUSES or READY, newest first. */
+  openTickets: z.array(customerTicketSummarySchema),
+  /** Latest 5 tickets not in openTickets. */
+  history: z.array(customerTicketSummarySchema),
+  stats: customerStatsSchema,
+});
 export type CustomerLookupResult = z.infer<typeof customerLookupResultSchema>;
+
+export const ticketRefSchema = z.object({ id: uuidSchema, ticketNumber: z.string() });
+export type TicketRef = z.infer<typeof ticketRefSchema>;
 
 export const repairListItemSchema = z.object({
   id: uuidSchema,
@@ -184,6 +250,7 @@ export const repairListItemSchema = z.object({
   depositPaidSen: senSchema,
   trackingToken: z.string(),
   techToken: z.string(),
+  reworkOf: ticketRefSchema.nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

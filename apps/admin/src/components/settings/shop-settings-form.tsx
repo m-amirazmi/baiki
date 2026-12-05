@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { unwrap } from "../../lib/api-error";
 import { useAdmin } from "../../lib/admin-context";
 import { errorText } from "../../lib/error-text";
+import { QuantityField } from "../quantity-field";
 import { shopSettingsQuery } from "../../lib/queries";
 
 interface Draft {
@@ -16,7 +17,12 @@ interface Draft {
   receiptHeader: string;
   receiptFooter: string;
   tncContent: string;
+  repairWarrantyDays: string;
 }
+
+type SettingsPatch = Omit<Draft, "repairWarrantyDays"> & { repairWarrantyDays: number };
+
+const MAX_WARRANTY_DAYS = 365;
 
 const toDraft = (s: ShopSettings): Draft => ({
   shopName: s.shopName,
@@ -26,7 +32,13 @@ const toDraft = (s: ShopSettings): Draft => ({
   receiptHeader: s.receiptHeader ?? "",
   receiptFooter: s.receiptFooter ?? "",
   tncContent: s.tncContent,
+  repairWarrantyDays: String(s.repairWarrantyDays),
 });
+
+const warrantyDaysOf = (draft: Draft): number | null => {
+  const days = Number.parseInt(draft.repairWarrantyDays, 10);
+  return Number.isInteger(days) && days <= MAX_WARRANTY_DAYS ? days : null;
+};
 
 /** Receipt text and master T&C. Only the owner can save; managers see it read-only. */
 export function ShopSettingsForm() {
@@ -43,21 +55,23 @@ function SettingsEditor({ settings }: { settings: ShopSettings }) {
 
   const save = useMutation({
     networkMode: "online",
-    mutationFn: (value: Draft) => unwrap(api.shop.settings.patch(value)),
+    mutationFn: (value: SettingsPatch) => unwrap(api.shop.settings.patch(value)),
     onSuccess: (saved) => queryClient.setQueryData(shopSettingsQuery().queryKey, saved),
   });
 
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const warrantyDays = warrantyDaysOf(draft);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!readOnly && draft.shopName.trim() !== "" && draft.tncContent.trim() !== "") save.mutate(draft);
+    if (readOnly || warrantyDays === null || draft.shopName.trim() === "" || draft.tncContent.trim() === "") return;
+    save.mutate({ ...draft, repairWarrantyDays: warrantyDays });
   };
-  const text = (key: keyof Draft, label: string) => (
+  const text = (key: Exclude<keyof Draft, "repairWarrantyDays">, label: string) => (
     <FormField label={label}>
       {(control) => <Input {...control} disabled={readOnly} value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />}
     </FormField>
   );
-  const area = (key: keyof Draft, label: string, rows: number, helper?: string) => (
+  const area = (key: Exclude<keyof Draft, "repairWarrantyDays">, label: string, rows: number, helper?: string) => (
     <FormField label={label} helper={helper}>
       {(control) => <Textarea {...control} rows={rows} disabled={readOnly} value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />}
     </FormField>
@@ -76,6 +90,15 @@ function SettingsEditor({ settings }: { settings: ShopSettings }) {
       {area("receiptHeader", t("settings.receiptHeader"), 2)}
       {area("receiptFooter", t("settings.receiptFooter"), 2)}
       {area("tncContent", t("settings.tnc"), 8, t("settings.tncHint"))}
+      <div className="grid gap-4 md:grid-cols-2">
+        <QuantityField
+          label={t("settings.repairWarrantyDays")}
+          helper={warrantyDays === null ? t("settings.repairWarrantyDaysInvalid") : t("settings.repairWarrantyDaysHint")}
+          readOnly={readOnly}
+          value={draft.repairWarrantyDays}
+          onChange={(repairWarrantyDays) => set({ repairWarrantyDays })}
+        />
+      </div>
       {save.error ? (
         <p role="alert" className="text-sm text-destructive">
           {errorText(save.error, t)}
@@ -83,7 +106,7 @@ function SettingsEditor({ settings }: { settings: ShopSettings }) {
       ) : null}
       {save.isSuccess ? <p role="status" className="text-sm text-muted-foreground">{t("settings.saved")}</p> : null}
       {readOnly ? null : (
-        <Button type="submit" className="self-end" disabled={save.isPending}>
+        <Button type="submit" className="self-end" disabled={save.isPending || warrantyDays === null}>
           {t("form.save")}
         </Button>
       )}

@@ -32,6 +32,10 @@ export type RepairStatus = (typeof REPAIR_STATUSES)[number];
 /** Tickets still being worked on: not yet ready for pickup, collected or cancelled. */
 export const OPEN_REPAIR_STATUSES = ["INTAKE", "DIAGNOSING", "WAITING_PARTS", "IN_REPAIR"] as const satisfies readonly RepairStatus[];
 
+/** Where a customer's known device came from: a past repair ticket or a serialized sale. */
+export const KNOWN_DEVICE_SOURCES = ["REPAIR", "PURCHASE"] as const;
+export type KnownDeviceSource = (typeof KNOWN_DEVICE_SOURCES)[number];
+
 export const ATTACHMENT_STAGES = ["INTAKE", "DIAGNOSTIC", "AFTER_REPAIR"] as const;
 export type AttachmentStage = (typeof ATTACHMENT_STAGES)[number];
 

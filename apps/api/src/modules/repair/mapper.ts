@@ -1,4 +1,4 @@
-import type { RepairDetail, RepairListItem, TicketIssue } from "@baiki/shared";
+import type { RepairDetail, RepairListItem, TicketIssue, TicketRef } from "@baiki/shared";
 import type {
   customers,
   repairAttachments,
@@ -32,7 +32,7 @@ export const toAttachment = (a: AttachmentRow, urls: Map<string, string>) => ({
   createdAt: a.createdAt.toISOString(),
 });
 
-export function toListItem(t: Ticket, c: Customer, outletName: string): RepairListItem {
+export function toListItem(t: Ticket, c: Customer, outletName: string, reworkOf: TicketRef | null): RepairListItem {
   return {
     id: t.id,
     ticketNumber: t.ticketNumber,
@@ -49,6 +49,7 @@ export function toListItem(t: Ticket, c: Customer, outletName: string): RepairLi
     depositPaidSen: t.depositPaidSen,
     trackingToken: t.trackingToken,
     techToken: t.techToken,
+    reworkOf,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
   };
@@ -58,6 +59,7 @@ export function toDetail(
   t: Ticket,
   c: Customer,
   outletName: string,
+  reworkOf: TicketRef | null,
   items: (typeof repairTicketItems.$inferSelect)[],
   attachments: (typeof repairAttachments.$inferSelect)[],
   logs: (typeof repairStatusLogs.$inferSelect)[],
@@ -66,7 +68,7 @@ export function toDetail(
 ): RepairDetail {
   return {
     issues,
-    ...toListItem(t, c, outletName),
+    ...toListItem(t, c, outletName, reworkOf),
     brandId: t.brandId,
     modelId: t.modelId,
     passcode: t.passcode,
