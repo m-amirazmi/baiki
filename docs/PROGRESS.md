@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `083a3ea`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n), Phase 5A.3 (offline-safe tracking QR) and Phase 5B (counter POS, sales and outbox) are complete. Per the caller, `HEAD` equals `origin/dev`.
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `7dcfddc`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n), Phase 5A.3 (offline-safe tracking QR), Phase 5B (counter POS, sales and outbox) and Phase 5C (admin backoffice and tracker SPA) are complete. Per the caller, `HEAD` equals `origin/dev`.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -218,14 +218,27 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - Service worker and manifest E2E checks only warn on the dev server.
     - Per-commit builds were not verified individually.
     - New MS strings need native review.
-- [ ] **5C** Admin backoffice & tracker mobile SPA
-  - Admin has `admin-home.tsx` scaffold only. Tracker has `repair-tracking-page.tsx` and `tech-workbench-page.tsx` scaffolds only.
+- [x] **5C** Admin backoffice (`apps/admin`) & tracker mobile SPA (`apps/tracker`). `963b5c6`, `6fda627`, `209bfba`, `7dcfddc`
+  - API: `GET /api/admin/me`, `GET /api/inventory/admin/units` (outlet-scope enforced), optional `isActive` on taxonomy tree nodes. 5 tests in `modules/admin/admin-routes.test.ts` (`963b5c6`).
+  - UI: `PhotoUploader` stage and capture made optional (`6fda627`).
+  - Admin (`209bfba`): login (`/login`, `_app` `beforeLoad` guard, global 401 handler); inventory stock matrix, ledger, stock-in, transfer, adjustment (manager PIN, owner allow-negative); catalog item form and `TaxonomyManager`; staff table and form; settings with outlets and shop settings (read-only for managers). About 190 admin i18n keys.
+  - Tracker (`7dcfddc`): `/r/$trackingToken` with status stepper, cost breakdown, photo gallery, timeline and shop info. `/t/$techToken` PinPad unlock with 401, 429 and 409 handling, and a workbench with status actions, notes, photos, items and catalog picker. About 60 `track`/`tech` i18n keys. No API changes.
+  - Verification (caller-reported 2026-12-05 by `schema-test-runner`, not re-run here): `drizzle-kit generate` no changes; `migrate` ok; `db:seed` idempotent x2; `typecheck` 8/8; `lint` 0 warnings and 0 errors; `bun test` 300 pass / 0 fail (42 files); `build` 4/4 with no chunk warnings (largest react chunk 430.9 kB).
+  - Open items:
+    - No browser or Playwright check of admin or tracker. The Done Criteria "pass end-to-end flows" is not evidenced. Unchecked: Better Auth cookie round-trip from `:14100`, tech cookie `SameSite=Strict` from `:14300`, and 48px and dark/light visuals.
+    - Admin item pickers use an unpaged item list.
+    - No UI to restock `DEFECTIVE` serials. No password reset flow. No tech cancel.
+    - Staff at inactive outlets show "-".
+    - `ResponsiveModal`, `ThemeToggle` and `OfflineNotice` are duplicated between counter and admin. Candidates for `@baiki/ui`.
+    - Tracker is online-only. Photos depend on RustFS being reachable from phones.
+    - All new MS strings need native review.
+    - Per-commit builds were not verified individually.
 - [ ] **5D** Deepsky CSV importer & production cutover
   - No `import-deepsky.ts`, `Dockerfile`, or `Caddyfile`.
 
 ## Next up
 
-**5C - Admin backoffice (`apps/admin`) & tracker mobile SPA (`apps/tracker`).** Spec is in `CLAUDE.md` §7.
-Direct-implementation phase: no `architect` gate. Pipeline: `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`. Run `/clear` after the sub-phase.
+**5D - Deepsky CSV importer (`apps/api/src/scripts/import-deepsky.ts`) & Singapore VPS production cutover (`Dockerfile`, `Caddyfile`).** Spec is in `CLAUDE.md` §7.
+Direct-implementation phase: `architect` is not required (5D is not in the §1 architect-gated list). Pipeline: `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`. Run `/clear` after the sub-phase.
 
-Both apps reuse `@baiki/ui` and `t()`. Tracker `/t/$techToken` reuses `PinPad` and `PhotoUploader`.
+Done Criteria: `typecheck`, `lint`, `bun test` and `bun run build` pass across all workspaces. Before cutover, the 5C browser checks listed above are still open and should be run.
