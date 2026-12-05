@@ -1,0 +1,106 @@
+name: Deploy
+
+# Runs on every push to main: test, build and push images to GHCR, then roll the VPS forward.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE_PREFIX: ghcr.io/${{ github.repository }}
+  # Public, non-secret values baked into the SPA bundles. Keep in sync with .env.production on the VPS.
+  VITE_API_URL: https://api.afixgadget.merazmi.com
+  VITE_TRACKER_URL: https://track.afixgadget.merazmi.com
+  VITE_STORAGE_PUBLIC_URL: https://files.afixgadget.merazmi.com/baiki-assets
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: api
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-api:${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: web
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-web:${{ github.sha }}
+          build-args: |
+            VITE_API_URL=${{ env.VITE_API_URL }}
+            VITE_TRACKER_URL=${{ env.VITE_TRACKER_URL }}
+            VITE_STORAGE_PUBLIC_URL=${{ env.VITE_STORAGE_PUBLIC_URL }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-24.04
+    # Create this environment in GitHub (Settings > Environments) with the VPS_* secrets below.
+    # Add required reviewers there if you want a manual approval gate.
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VPS: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Upload compose file and deploy script
+        run: scp docker-compose.prod.yml deploy/deploy.sh "$VPS:/opt/baiki/"
+
+      # The token is piped over stdin so it never appears in the command line or the log.
+      - name: Pull images and restart the stack
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | ssh "$VPS" \
+            "IMAGE_PREFIX='$IMAGE_PREFIX' IMAGE_TAG='$GITHUB_SHA' REGISTRY_USER='$GITHUB_ACTOR' bash /opt/baiki/deploy.sh"
+
+      - name: Smoke test
+        run: curl -fsS --retry 10 --retry-delay 5 --retry-all-errors https://api.afixgadget.merazmi.com/api/health
