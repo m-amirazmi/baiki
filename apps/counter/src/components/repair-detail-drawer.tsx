@@ -19,6 +19,7 @@ import { formatDateTime } from "../lib/format";
 import { useTechnicians } from "../lib/queries";
 import { useSession } from "../lib/session-context";
 import type { HandoffTarget } from "../lib/whatsapp";
+import { RepairReprint } from "./repair-reprint";
 
 interface RepairDetailDrawerProps {
   repairId: string | null;
@@ -99,6 +100,7 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
               <MessageCircleIcon />
               {t("common.technicianHandoff")}
             </Button>
+            <RepairReprint repair={repair} />
           </div>
         ) : null}
       </SheetContent>
