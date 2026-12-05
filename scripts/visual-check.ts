@@ -24,7 +24,7 @@ import {
   type ControlIssue,
 } from "./lib/browser";
 
-const ROUTES = ["/", "/repairs", "/intake", "/records", "/records?tab=repairs"] as const;
+const ROUTES = ["/", "/intake", "/records", "/records?tab=repairs"] as const;
 
 export interface VisualResult {
   issues: ControlIssue[];

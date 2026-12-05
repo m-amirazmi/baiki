@@ -11,7 +11,7 @@ interface Mode {
 
 const MODES: readonly Mode[] = [
   { key: "sell", to: "/", label: "nav.sell", match: (p) => p === "/" },
-  { key: "repair", to: "/intake", label: "nav.repair", match: (p) => p.startsWith("/repairs") || p.startsWith("/intake") },
+  { key: "repair", to: "/intake", label: "nav.repair", match: (p) => p.startsWith("/intake") },
 ];
 
 

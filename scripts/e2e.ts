@@ -53,10 +53,10 @@ const outboxState = (page: Page, state: "QUEUED" | "SYNCING" | "SYNCED" | "FAILE
 const navLink = (page: Page, key: "nav.sell" | "nav.repair" | "nav.records") => page.getByRole("link", { name: trRx(key) }).first();
 /** The Repair tab opens on the intake form. */
 const openIntake = (page: Page) => navLink(page, "nav.repair").click();
-/** Repair tab -> Repair list (second section). */
+/** Records -> Repairs tab, which opens on the ready-for-pickup queue. */
 async function openRepairList(page: Page) {
-  await navLink(page, "nav.repair").click();
-  await page.getByRole("link", { name: trRx("repairQueue.title") }).click();
+  await navLink(page, "nav.records").click();
+  await page.getByRole("tab", { name: trRx("records.tabRepairs") }).click();
 }
 
 /** Tile accessible names include the stats line, so match the model by its exact title text. */
@@ -79,10 +79,11 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
   await page.getByLabel(trRx("intake.customerName")).fill(name);
   await audit(page, "intake step 4");
+  // Leaving the customer step opens the T&C dialog: sign, tick, accept.
   await next(page);
-  await page.getByRole("radio", { name: /KT Technician/ }).click();
-  await page.getByLabel(tr("intake.termsAccept")).click();
-  const canvas = page.getByLabel(tr("signature.label"), { exact: true });
+  const terms = page.getByRole("dialog");
+  await expect(terms).toBeVisible();
+  const canvas = terms.getByLabel(tr("signature.label"), { exact: true });
   const box = await canvas.boundingBox();
   if (!box) throw new Error("signature canvas not visible");
   await page.mouse.move(box.x + 30, box.y + 40);
@@ -90,7 +91,12 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.mouse.move(box.x + 120, box.y + 100, { steps: 8 });
   await page.mouse.move(box.x + 200, box.y + 50, { steps: 8 });
   await page.mouse.up();
+  await terms.getByLabel(tr("intake.termsAccept")).click();
+  await audit(page, "intake terms dialog");
+  await terms.getByRole("button", { name: trRx("intake.acceptAndContinue") }).click();
   await expect(page.getByAltText(tr("intake.signature"))).toBeVisible();
+  await page.getByLabel(tr("intake.searchTechnicians")).fill("KT Tech");
+  await page.getByRole("radio", { name: /KT Technician/ }).click();
   await next(page);
   await expect(page.getByText(`Screen crack — E2E-${RUN} cracked screen`).first()).toBeVisible();
   await page.getByRole("button", { name: trRx("intake.createTicket") }).click();

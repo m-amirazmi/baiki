@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BindRouteImport } from './routes/bind'
 import { Route as IntakeRouteImport } from './routes/intake'
 import { Route as RecordsRouteImport } from './routes/records'
-import { Route as RepairsRouteImport } from './routes/repairs'
 import { Route as SalesRouteImport } from './routes/sales'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,11 +35,6 @@ const RecordsRoute = RecordsRouteImport.update({
   path: '/records',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RepairsRoute = RepairsRouteImport.update({
-  id: '/repairs',
-  path: '/repairs',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SalesRoute = SalesRouteImport.update({
   id: '/sales',
   path: '/sales',
@@ -52,7 +46,6 @@ export interface FileRoutesByFullPath {
   '/bind': typeof BindRoute
   '/intake': typeof IntakeRoute
   '/records': typeof RecordsRoute
-  '/repairs': typeof RepairsRoute
   '/sales': typeof SalesRoute
 }
 export interface FileRoutesByTo {
@@ -60,7 +53,6 @@ export interface FileRoutesByTo {
   '/bind': typeof BindRoute
   '/intake': typeof IntakeRoute
   '/records': typeof RecordsRoute
-  '/repairs': typeof RepairsRoute
   '/sales': typeof SalesRoute
 }
 export interface FileRoutesById {
@@ -69,16 +61,14 @@ export interface FileRoutesById {
   '/bind': typeof BindRoute
   '/intake': typeof IntakeRoute
   '/records': typeof RecordsRoute
-  '/repairs': typeof RepairsRoute
   '/sales': typeof SalesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/bind' | '/intake' | '/records' | '/repairs' | '/sales'
+  fullPaths: '/' | '/bind' | '/intake' | '/records' | '/sales'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/bind' | '/intake' | '/records' | '/repairs' | '/sales'
-  id:
-    '__root__' | '/' | '/bind' | '/intake' | '/records' | '/repairs' | '/sales'
+  to: '/' | '/bind' | '/intake' | '/records' | '/sales'
+  id: '__root__' | '/' | '/bind' | '/intake' | '/records' | '/sales'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -86,7 +76,6 @@ export interface RootRouteChildren {
   BindRoute: typeof BindRoute
   IntakeRoute: typeof IntakeRoute
   RecordsRoute: typeof RecordsRoute
-  RepairsRoute: typeof RepairsRoute
   SalesRoute: typeof SalesRoute
 }
 
@@ -120,13 +109,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecordsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/repairs': {
-      id: '/repairs'
-      path: '/repairs'
-      fullPath: '/repairs'
-      preLoaderRoute: typeof RepairsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/sales': {
       id: '/sales'
       path: '/sales'
@@ -142,7 +124,6 @@ const rootRouteChildren: RootRouteChildren = {
   BindRoute: BindRoute,
   IntakeRoute: IntakeRoute,
   RecordsRoute: RecordsRoute,
-  RepairsRoute: RepairsRoute,
   SalesRoute: SalesRoute,
 }
 export const routeTree = rootRouteImport
