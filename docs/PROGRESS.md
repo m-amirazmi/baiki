@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `7dcfddc`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n), Phase 5A.3 (offline-safe tracking QR), Phase 5B (counter POS, sales and outbox) and Phase 5C (admin backoffice and tracker SPA) are complete. Per the caller, `HEAD` equals `origin/dev`.
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `03863de`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n), Phase 5A.3 (offline-safe tracking QR), Phase 5B (counter POS, sales and outbox) Phase 5C (admin backoffice and tracker SPA) and Phase 5D (Deepsky importer and production config) are complete. All CLAUDE.md sub-phases now have code. Per the caller, `HEAD` equals `origin/dev`.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -233,12 +233,26 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - Tracker is online-only. Photos depend on RustFS being reachable from phones.
     - All new MS strings need native review.
     - Per-commit builds were not verified individually.
-- [ ] **5D** Deepsky CSV importer & production cutover
-  - No `import-deepsky.ts`, `Dockerfile`, or `Caddyfile`.
+- [x] **5D** Deepsky CSV importer & production cutover (config). `38d488c`, `53d2a78`, `03863de`
+  - Importer: `apps/api/src/scripts/import-deepsky.ts` (`bun run import:deepsky -- --file <abs path> --outlet <code> [--dry-run]`), with `deepsky-import.ts`, `deepsky-columns.ts`, `csv.ts`, `deepsky.test.ts` and `__fixtures__/deepsky-sample.csv`. Upserts by SKU then barcode, one transaction per row, stock via `applyStockMovement`, idempotent on re-run. Categories matched by name only.
+  - Infra: `Dockerfile` (`api` and `web` targets), `Caddyfile` (api, admin, pos, track, files), `docker-compose.prod.yml`, `.env.production.example`, `.dockerignore`, `docs/deployment.md` runbook.
+  - Verification (caller-reported 2026-12-05, not re-run here): `drizzle-kit generate` no changes; `migrate` ok; `db:seed` idempotent x2; `typecheck` 8/8; `lint` 0 warnings and 0 errors; root `bun test` 309 pass / 0 fail (43 files); `build` 4/4 with no chunk warnings. Importer dry-run on fixture: 4 created, 3 movements, 1 skipped (invalid price).
+  - Open items:
+    - Docker is not installed on the dev machine. Dockerfile, compose and Caddyfile have never been built or run.
+    - Seed has no production mode. It always creates demo staff and PINs. The runbook says to seed, then change credentials and delete demo data.
+    - `RUSTFS_CORS_ALLOWED_ORIGINS` variable name unverified. Anonymous-read bucket policy not automated.
+    - Migrations are run manually.
+    - Deepsky column mapping is a guess (no real export sample). Validate against a real export.
+    - Seeded taxonomy has no Accessories or Parts categories.
+    - Per-commit builds not verified individually.
 
 ## Next up
 
-**5D - Deepsky CSV importer (`apps/api/src/scripts/import-deepsky.ts`) & Singapore VPS production cutover (`Dockerfile`, `Caddyfile`).** Spec is in `CLAUDE.md` §7.
-Direct-implementation phase: `architect` is not required (5D is not in the §1 architect-gated list). Pipeline: `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`. Run `/clear` after the sub-phase.
+**All phases complete (0A to 5D).** No sub-phase is next, so `architect` is not needed.
 
-Done Criteria: `typecheck`, `lint`, `bun test` and `bun run build` pass across all workspaces. Before cutover, the 5C browser checks listed above are still open and should be run.
+Remaining pre-cutover tasks:
+1. Docker build and staging deploy (`Dockerfile`, `docker-compose.prod.yml`, `Caddyfile`).
+2. Admin and tracker E2E checks (5C open items: Better Auth cookies from `:14100`, tech cookie `SameSite=Strict` from `:14300`, 48px and dark/light visuals).
+3. Validate the Deepsky column mapping with a real CSV export.
+4. Production seed mode (no demo staff or PINs).
+5. Native review of the MS strings (flagged in 5A.2, 5B and 5C).
