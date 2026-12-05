@@ -1,5 +1,5 @@
 import type { RepairStats } from "@baiki/shared";
-import { useT } from "@baiki/ui";
+import { InfoMeta, useT } from "@baiki/ui";
 
 interface MetaStats {
   total: number;
@@ -26,8 +26,8 @@ export function TaxonomyMeta({ stats }: { stats: MetaStats | undefined }) {
   if (stats.total === 0) return <span>{t("intake.meta.none")}</span>;
   return (
     <>
-      <span>{t("intake.meta.fixed", { count: stats.fixed })}</span>
-      {stats.top ? <span className="min-w-0 truncate">{t("intake.meta.top", { name: stats.top })}</span> : null}
+      <InfoMeta label="fixed" value={stats.fixed} />
+      {stats.top ? <InfoMeta label="top" value={stats.top} /> : null}
     </>
   );
 }

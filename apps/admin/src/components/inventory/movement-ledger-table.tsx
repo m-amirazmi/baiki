@@ -1,4 +1,4 @@
-import { Badge, EmptyState, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useT } from "@baiki/ui";
+import { Badge, EmptyState, InfoMeta, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useT } from "@baiki/ui";
 import type { StockMovementListItem } from "@baiki/shared";
 import { formatDateTime } from "../../lib/format";
 import { cn } from "@baiki/ui";
@@ -47,7 +47,7 @@ export function MovementLedgerTable({ items, loading }: MovementLedgerTableProps
               <TableCell className="text-sm">
                 {m.performedByName}
                 {m.approvedByName ? (
-                  <span className="block text-xs text-muted-foreground">{t("inv.approvedBy", { name: m.approvedByName })}</span>
+                  <InfoMeta className="block text-xs text-muted-foreground" label="approved" value={m.approvedByName} />
                 ) : null}
               </TableCell>
             </TableRow>

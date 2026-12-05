@@ -54,6 +54,7 @@ export * from "./components/currency-input";
 export * from "./components/phone-input";
 export * from "./components/barcode-scanner-input";
 export * from "./components/status-badge";
+export * from "./components/info-label";
 export * from "./components/pin-pad";
 export * from "./components/signature-pad";
 export * from "./components/photo-uploader";

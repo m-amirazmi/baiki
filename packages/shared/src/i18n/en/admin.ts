@@ -56,7 +56,6 @@ export const enAdmin = {
   "inv.col.change": "Change",
   "inv.col.balance": "Balance",
   "inv.col.by": "By",
-  "inv.approvedBy": "Approved by {name}",
   "inv.stockIn": "Stock in",
   "inv.stockInHint": "Add received stock to a branch. Serialized items need one IMEI or serial per unit.",
   "inv.transfer": "Transfer",

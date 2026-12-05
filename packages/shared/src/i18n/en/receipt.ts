@@ -13,7 +13,6 @@ export const enReceipt = {
   "receipt.issue": "Issue: {issue}",
   "receipt.estimate": "Estimate",
   "receipt.deposit": "Deposit",
-  "receipt.reworkOf": "Warranty rework of",
   "receipt.scanToTrack": "Scan to track your repair",
   "receipt.signature": "Customer signature",
   "receipt.salesReceipt": "Sales receipt",

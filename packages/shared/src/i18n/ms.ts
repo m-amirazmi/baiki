@@ -11,6 +11,7 @@ import {
   msStatus,
 } from "./ms/common";
 import { msIntake } from "./ms/intake";
+import { msLabel } from "./ms/label";
 import { msReceipt } from "./ms/receipt";
 import { msTrack } from "./ms/track";
 import { msPos } from "./ms/pos";
@@ -27,6 +28,7 @@ export const ms: Record<keyof typeof en, string> = {
   ...msConnection,
   ...msStatus,
   ...msPrimitives,
+  ...msLabel,
   ...msReceipt,
   ...msBind,
   ...msIntake,

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge,
   Button,
+  InfoBadge,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -59,9 +59,7 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={repair.status} />
               {repair.reworkOf ? (
-                <Badge data-testid="drawer-rework-of" variant="outline">
-                  {t("intake.reworkOf", { ticket: repair.reworkOf.ticketNumber })}
-                </Badge>
+                <InfoBadge data-testid="drawer-rework-of" label="rework" value={repair.reworkOf.ticketNumber} />
               ) : null}
             </div>
             <dl className="grid gap-3 text-sm">

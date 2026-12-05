@@ -59,7 +59,6 @@ export const msAdmin: Record<keyof typeof enAdmin, string> = {
   "inv.col.change": "Perubahan",
   "inv.col.balance": "Baki",
   "inv.col.by": "Oleh",
-  "inv.approvedBy": "Diluluskan oleh {name}",
   "inv.stockIn": "Stok masuk",
   "inv.stockInHint": "Tambah stok diterima ke cawangan. Item bersiri memerlukan satu IMEI atau nombor siri setiap unit.",
   "inv.transfer": "Pindahan",

@@ -1,5 +1,5 @@
 import type { PublicRepair } from "@baiki/shared";
-import { Badge, StatusBadge, useT } from "@baiki/ui";
+import { InfoBadge, StatusBadge, useT } from "@baiki/ui";
 import { formatDateTime } from "../lib/format";
 import { RepairCostBreakdown } from "./repair-cost-breakdown";
 import { RepairPhotoGallery } from "./repair-photo-gallery";
@@ -19,9 +19,7 @@ export function RepairFound({ repair }: { repair: PublicRepair }) {
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={repair.status} />
           {repair.reworkOfTicketNumber ? (
-            <Badge data-testid="tracking-rework" variant="outline">
-              {t("track.reworkOf", { ticket: repair.reworkOfTicketNumber })}
-            </Badge>
+            <InfoBadge data-testid="tracking-rework" label="rework" value={repair.reworkOfTicketNumber} />
           ) : null}
         </div>
         <dl className="flex flex-col gap-1 text-sm">

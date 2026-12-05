@@ -1,6 +1,6 @@
 import {
-  Badge,
   EmptyState,
+  InfoBadge,
   Skeleton,
   StatusBadge,
   Table,
@@ -50,9 +50,7 @@ export function RepairHistoryTable({ items, loading, onSelect, emptyText }: Repa
               <TableCell className="font-mono font-semibold">
                 {item.ticketNumber}
                 {item.reworkOf ? (
-                  <Badge variant="outline" className="mt-1 block">
-                    {t("intake.rework")}
-                  </Badge>
+                  <InfoBadge data-testid="list-rework-of" className="mt-1 flex" label="rework" value={item.reworkOf.ticketNumber} />
                 ) : null}
               </TableCell>
               <TableCell>

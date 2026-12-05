@@ -116,7 +116,7 @@ export function IntakePage() {
   };
 
   const rows = [
-    ...(draft.reworkOf ? [{ label: t("intake.rework"), value: draft.reworkOf.ticketNumber, mono: true }] : []),
+    ...(draft.reworkOf ? [{ label: t("label.rework"), value: draft.reworkOf.ticketNumber, mono: true }] : []),
     { label: t("common.customer"), value: draft.customerName.trim() || "-" },
     { label: t("common.device"), value: label || "-" },
     { label: t("common.issue"), value: formatIssueSummary(issueNames(tree, draft), draft.reportedIssue) || "-" },

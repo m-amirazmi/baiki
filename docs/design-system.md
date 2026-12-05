@@ -29,6 +29,7 @@ Reference screenshots (supplied by the owner) show these screens: terminal bind 
 - **`SelectableTile`**: a large tap target with an icon box on the left, title + subtitle, and a check icon on the right when selected. Selected state: `border-foreground bg-muted`. Used for device type, brand, model, category, and technician pickers. **Prefer tiles over radios/selects for pickers.**
   - `size="lg"` (`min-h-28`, 64px icon box, `text-lg` title) is for the primary intake pickers (device type, brand, model). Its `meta` slot is one small mono muted line of stats: item counts in the subtitle, then this outlet's fixed count and the top model or top issue (`components/intake/taxonomy-meta.tsx`). Stats are online only; offline the meta line is hidden.
   - Multi-select pickers (intake repair issues, admin issue categories) pass `role="checkbox"`; `selected` toggles. Single-choice pickers keep the default `role="radio"`.
+- **Badges and meta lines** (see 1.2): a badge or a tile's grey meta line is either one fixed word or `Label: value`. Never a sentence.
 - **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). Full width with equal-width columns: one row on tablet and desktop, 3 per row on phones. Labels wrap. States: current (inverted foreground, so it never reads as a primary selection), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
 - **`StickyFooterNav`**: `← Previous` (outline) on the left, `Continue →` (primary) on the right. Pinned to the bottom of the content column with `env(safe-area-inset-bottom)` padding.
 - **`SummaryPanel`**: the right-hand review column (`REVIEW REPAIR INTAKE`, `CURRENT SALE`). Label/value rows split by separators, with the total in bold and money in mono.
@@ -72,6 +73,35 @@ The `Repair` tab opens on the **intake form** first. A section switch at the top
 The bar is built in `apps/counter` (`CounterTopBar`). Admin keeps `AppShell`.
 
 ---
+
+### 1.2 Badges and labels on cards
+
+A badge or a tile's meta line is **one fixed word** (`Online only`, `Soon`, a status) or **`Label: value`**. No
+sentences: an explanation goes in a dialog, a tile subtitle in a picker, or a hint. The badge itself carries the
+context (only a device under warranty has a `Warranty` badge), so the label never says "under" or "until".
+
+- `Label: value` goes through `InfoBadge` (a badge) or `InfoMeta` (plain text in a tile's `meta`/`subtitle` line or a
+  table cell). Both take a typed `label` from `INFO_LABELS` (`packages/shared/src/info-labels.ts`) and format with the
+  `label.pair` string, so the separator is the same everywhere.
+- Reuse an approved label before adding one. A new label needs `label.<name>` in EN and MS and an entry in
+  `INFO_LABELS`; `info-labels.test.ts` fails otherwise, and fails if a label grows past two words.
+- Dates are `formatDate` (`25 Dec 2026`), ticket numbers and money stay mono.
+
+| Label | Shows | Where | Kind |
+| :-- | :-- | :-- | :-- |
+| `Warranty` | `Warranty: 25 Dec 2026` (window end) | Known-device tile | `InfoBadge` default, shield icon |
+| `Rework` | `Rework: R-2611-0901` (source ticket) | Intake summary, repair list, repair drawer, tracker; receipt row label | `InfoBadge` (summary: default) |
+| `Bought` | `Bought: 21 Oct 2026` | Known-device tile (serialized purchase) | `InfoMeta` |
+| `Repaired` | `Repaired: 1 Sep 2026` (last ticket) | Known-device tile | `InfoMeta` |
+| `Fixed` | `Fixed: 26` (this outlet) | Device type, brand and model tiles | `InfoMeta` |
+| `Top` | `Top: iPhone 14` | Device type, brand and model tiles | `InfoMeta` |
+| `Stock` | `Stock: 4` | POS product tile (`Out of stock` at 0) | `InfoMeta` |
+| `Approved` | `Approved: Siti` (manager) | POS discount, admin stock ledger | `InfoBadge` / `InfoMeta` |
+
+Fixed single words, kept as plain `Badge`: `Online only` (POS tile), `Soon` (Trade-in tab), outlet code (`KT-HQ`), staff
+role, counts (`3` on Ready repairs), admin `Active`/`Inactive`, item type, movement type, `Serialized`. Statuses use
+`StatusBadge`; terminal and outbox state use `StatusChip`. Counts in a subtitle (`9 brands · 38 models`, `IMEI …3825`)
+stay as they are.
 
 ## 2. Consistency Rules (non-negotiable)
 
@@ -442,7 +472,7 @@ Each app's `src/styles.css` contains only `@import "@baiki/ui/styles.css";` plus
 - Forms: `FormField`, `CurrencyInput` (integer sen), `PhoneInput` (`601…` normaliser), `BarcodeScannerInput` + `useBarcodeScanner`
 - Layout: `AppShell` (top bar + header + `SidebarNav` + content; admin only, the counter uses its own `CounterTopBar` from 1.1), `PageHeader`, `SummaryPanel`, `StickyFooterNav`, `EmptyState`
 - Selection: `SelectableTile`, `StepperTabs`, `SegmentedToggle`
-- Status: `StatusChip`, `StatusBadge` (repair/sale statuses), `ConnectionIndicator`
+- Status: `StatusChip`, `StatusBadge` (repair/sale statuses), `InfoBadge` + `InfoMeta` (`Label: value`, see 1.2), `ConnectionIndicator`
 - Security: `PinPad` (64px keys, masked boxes, lockout countdown, keyboard parity), `ManagerPinModal`
 - Media/print: `SignaturePad`, `PhotoUploader`, `ThermalReceipt80mm` (`data-print="receipt-80mm"`)
 - Hooks/providers: `useOnlineStatus`, `ThemeProvider` + `useTheme`, `cn()` and `fieldVariants` in `lib/`

@@ -12,7 +12,7 @@ export function RepairIntakeBody({ data }: { data: RepairIntakeReceiptData }) {
       <ReceiptRow label={t("receipt.ticket")} value={data.ticketNumber} bold />
       {data.reworkOfTicketNumber ? (
         <div data-testid="receipt-rework-of">
-          <ReceiptRow label={t("receipt.reworkOf")} value={data.reworkOfTicketNumber} />
+          <ReceiptRow label={t("label.rework")} value={data.reworkOfTicketNumber} />
         </div>
       ) : null}
       <ReceiptRule />

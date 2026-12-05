@@ -1,8 +1,9 @@
-import { Badge, SelectableTile, useT } from "@baiki/ui";
+import { InfoBadge, InfoMeta, SelectableTile, useT } from "@baiki/ui";
 import type { KnownDevice } from "@baiki/shared";
 import { ShieldCheckIcon, ShoppingBagIcon, SmartphoneIcon } from "lucide-react";
 import { formatDate } from "../../lib/format";
 import { isKnownDeviceSelected, type IntakeDraft } from "../../lib/intake-draft";
+import { knownDeviceHistory, knownDeviceWarranty } from "../../lib/known-device-labels";
 
 interface KnownDevicesProps {
   devices: KnownDevice[];
@@ -13,24 +14,24 @@ interface KnownDevicesProps {
 /** Devices the shop has already seen for this customer (repairs and serialized purchases), newest first. */
 export function KnownDevices({ devices, draft, onPick }: KnownDevicesProps) {
   const { t, locale } = useT();
-  const history = (device: KnownDevice): string | null => {
-    if (device.source === "PURCHASE" && device.purchasedAt) {
-      return t("intake.boughtHere", { date: formatDate(device.purchasedAt, locale) });
-    }
-    if (device.lastTicket) return t("intake.lastRepair", { date: formatDate(device.lastTicket.createdAt, locale) });
-    return null;
+  const meta = (device: KnownDevice) => {
+    const history = knownDeviceHistory(device);
+    const warranty = knownDeviceWarranty(device);
+    return (
+      <>
+        {history ? <InfoMeta label={history.label} value={formatDate(history.at, locale)} /> : null}
+        {warranty ? (
+          <InfoBadge
+            data-testid="known-device-warranty"
+            variant="default"
+            icon={<ShieldCheckIcon />}
+            label={warranty.label}
+            value={formatDate(warranty.at, locale)}
+          />
+        ) : null}
+      </>
+    );
   };
-  const meta = (device: KnownDevice) => (
-    <>
-      {history(device) ? <span>{history(device)}</span> : null}
-      {device.rework ? (
-        <Badge data-testid="known-device-warranty" className="max-w-full whitespace-normal text-left">
-          <ShieldCheckIcon />
-          {t("intake.underWarranty", { date: formatDate(device.rework.expiresAt, locale) })}
-        </Badge>
-      ) : null}
-    </>
-  );
 
   return (
     <section className="flex flex-col gap-3">

@@ -9,13 +9,14 @@
  * Selectors resolve visible text through the shared dictionary (scripts/lib/browser.ts `tr`/`trRx`), so the same flow runs in either locale.
  *
  * Flow: bind -> PIN 3333 -> 6-step intake -> 80mm receipt (pdf + screenshot + QR) -> history -> detail drawer
- * -> wa.me handoff -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> POS (scan, mixed cart, discount PIN,
+ * -> wa.me handoff -> returning customer -> warranty rework (list, drawer, tracker badges) -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> POS (scan, mixed cart, discount PIN,
  * void, offline checkout replay) -> PWA checks -> visual check.
  * Creates tickets named E2E-<run>; they stay in the DB.
  */
 import { chromium, expect, type Page } from "@playwright/test";
 import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import type { InfoLabel } from "@baiki/shared";
 import { API, BASE, DEFAULT_OUT, LOCALE, VIEWPORTS, bindTerminal, fieldSurfaces, measureControls, newContext, tr, trRx, unlockWithPin, type ControlIssue } from "./lib/browser";
 import { reportVisual, runVisualCheck } from "./visual-check";
 
@@ -24,6 +25,8 @@ const RUN = Date.now().toString().slice(-8);
 const TECH_PHONE = "60123456789";
 const TRACKER = process.env.TRACKER_URL ?? "http://localhost:14300";
 const TOKEN_URL = /\/r\/([A-Za-z0-9_-]{32})$/;
+/** Element shots of every `Label: value` badge and meta line, for the visual review of docs/design-system.md 1.2. */
+const LABELS_OUT = join(OUT, "labels");
 const failures: string[] = [];
 const issues: ControlIssue[] = [];
 const surfaceProblems: string[] = [];
@@ -46,6 +49,11 @@ async function audit(page: Page, where: string) {
   const surfaces = await fieldSurfaces(page);
   if (surfaces.length > 1) surfaceProblems.push(`${where}: ${surfaces.join(" | ")}`);
 }
+
+/** "Warranty: 25 Dec 2026" in the run's locale, or just the "Warranty:" prefix when the value varies (dates). */
+const info = (label: InfoLabel, value?: string): string =>
+  tr("label.pair", { label: tr(`label.${label}`), value: value ?? "" }).trim();
+const labelShot = (locator: ReturnType<Page["locator"]>, name: string) => locator.screenshot({ path: join(LABELS_OUT, `${name}.png`) });
 
 const next = (page: Page) => page.getByRole("button", { name: trRx("common.continue") }).click();
 const outboxState = (page: Page, state: "QUEUED" | "SYNCING" | "SYNCED" | "FAILED") =>
@@ -199,7 +207,7 @@ async function checkServiceWorker(page: Page): Promise<"registered" | "skipped">
 }
 
 async function main() {
-  await mkdir(OUT, { recursive: true });
+  await mkdir(LABELS_OUT, { recursive: true });
   const browser = await chromium.launch();
   const context = await newContext(browser, "dark", VIEWPORTS[2]);
   const page = await context.newPage();
@@ -209,6 +217,8 @@ async function main() {
   const customer = `E2E Customer ${RUN}`;
   let ticketNumber = "";
   let offlineToken = "";
+  let reworkNumber = "";
+  let reworkTracking = "";
 
   try {
     console.log(`E2E against ${BASE} (api ${API})`);
@@ -313,13 +323,21 @@ async function main() {
       await expect(page.getByTestId("customer-history")).toContainText("R-2611-0902");
       await next(page);
       const bought = page.getByTestId("known-device").filter({ hasText: "3825" });
-      await expect(bought).toContainText(tr("intake.boughtHere", { date: "" }).replace(/\s*·\s*$/, ""));
+      await expect(bought).toContainText(info("bought"));
+      await labelShot(bought, "known-device-bought-warranty");
+      const repaired = page.getByTestId("known-device").filter({ hasText: /Galaxy/ });
+      await expect(repaired).toContainText(info("repaired"));
+      await labelShot(repaired, "known-device-repaired");
+      const smartphones = page.getByRole("radio", { name: /Smartphones/ });
+      await expect(smartphones).toContainText(info("fixed"));
+      await expect(smartphones).toContainText(info("top"));
+      await labelShot(smartphones, "device-type-fixed-top");
       await page.screenshot({ path: join(OUT, "intake-known-devices.png") });
     });
     await step("warranty rework: choose rework on the device under warranty, receipt shows the link", page, async () => {
       // Seed: the bought iPhone 13 was repaired on R-2611-0901, completed inside the warranty window.
       const device = page.getByTestId("known-device").filter({ hasText: "3825" });
-      await expect(device.getByTestId("known-device-warranty")).toBeVisible();
+      await expect(device.getByTestId("known-device-warranty")).toContainText(info("warranty"));
       await device.click();
       const choice = page.getByRole("dialog");
       await expect(choice).toContainText("R-2611-0901");
@@ -329,12 +347,45 @@ async function main() {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByLabel(trRx("intake.issueDetailOptional"))).toBeVisible();
       await finishIntakeFromIssues(page, async () => {
-        await expect(page.getByTestId("summary-rework-of")).toContainText("R-2611-0901");
+        await expect(page.getByTestId("summary-rework-of")).toHaveText(info("rework", "R-2611-0901"));
+        await labelShot(page.getByTestId("summary-rework-of"), "summary-rework");
       });
       await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 20_000 });
       const receipt = page.locator('[data-print="receipt-80mm"]');
-      await expect(receipt.getByTestId("receipt-rework-of")).toContainText("R-2611-0901");
+      const receiptRow = receipt.getByTestId("receipt-rework-of");
+      await expect(receiptRow).toContainText(tr("label.rework"));
+      await expect(receiptRow).toContainText("R-2611-0901");
+      await labelShot(receiptRow, "receipt-rework");
       await receipt.screenshot({ path: join(OUT, "receipt-rework.png") });
+      reworkNumber = /R-\d{4}-\d{4}/.exec(await receipt.innerText())?.[0] ?? "";
+      reworkTracking = (await page.getByTestId("tracking-qr").getAttribute("data-tracking-url")) ?? "";
+      if (!reworkNumber || !TOKEN_URL.test(reworkTracking)) throw new Error("rework receipt has no ticket number or QR");
+    });
+    await step("rework badge: repair list row, detail drawer, customer tracker", page, async () => {
+      await navLink(page, "nav.records").click();
+      await page.getByRole("tab", { name: trRx("records.tabRepairs") }).click();
+      await page.getByRole("radio", { name: trRx("records.allRepairs") }).click();
+      await page.getByLabel(trRx("repairs.searchLabel")).fill(reworkNumber);
+      const row = page.getByRole("row", { name: new RegExp(reworkNumber) });
+      await expect(row.getByTestId("list-rework-of")).toHaveText(info("rework", "R-2611-0901"));
+      await labelShot(row, "list-rework");
+      await row.click();
+      const drawer = page.getByRole("dialog");
+      await expect(drawer.getByTestId("drawer-rework-of")).toHaveText(info("rework", "R-2611-0901"));
+      await labelShot(drawer.getByTestId("drawer-rework-of").locator(".."), "drawer-rework");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const trackerContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      try {
+        const tracker = await trackerContext.newPage();
+        await tracker.goto(reworkTracking.replace(/^https?:\/\/[^/]+/, TRACKER));
+        const badge = tracker.getByTestId("tracking-rework");
+        // A fresh tracker context starts in the tracker's default locale, whatever this run's locale is.
+        await expect(badge).toHaveText(/^(Rework|Kerja semula): R-2611-0901$/, { timeout: 15_000 });
+        await labelShot(tracker.locator("section").first(), "tracker-rework");
+      } finally {
+        await trackerContext.close();
+      }
       await openRepairList(page);
     });
     await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {
@@ -402,6 +453,9 @@ async function main() {
       expect(new URL(page.url()).searchParams.has("ticket")).toBe(false);
     });
     await step("POS: barcode scan adds the glass line", page, async () => {
+      const stocked = page.getByTestId("catalog-tile").filter({ hasText: info("stock") }).first();
+      await expect(stocked).toBeVisible();
+      await labelShot(stocked, "pos-tile-stock");
       glassBefore = await glassStock(page);
       await scanGlass(page);
       await expect(cartLines(page)).toHaveCount(2);
@@ -430,7 +484,8 @@ async function main() {
       await page.getByLabel(tr("pos.discount"), { exact: true }).fill("100");
       await page.getByRole("button", { name: tr("pos.discount.apply") }).click();
       await page.keyboard.type("2222");
-      await expect(page.getByTestId("discount-approved")).toContainText(tr("pos.discount.approvedBy", { name: "" }).trim());
+      await expect(page.getByTestId("discount-approved")).toContainText(info("approved"));
+      await labelShot(page.getByTestId("discount-approved"), "pos-discount-approved");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await audit(page, "pos discount");
       await page.getByRole("button", { name: tr("pos.cart.clear") }).click();

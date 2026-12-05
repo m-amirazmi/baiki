@@ -2,6 +2,7 @@ import { enAdmin } from "./en/admin";
 import { enBind } from "./en/bind";
 import { enConnection, enCommon, enNav, enPin, enPrimitives, enShell, enStatus } from "./en/common";
 import { enIntake } from "./en/intake";
+import { enLabel } from "./en/label";
 import { enReceipt } from "./en/receipt";
 import { enTrack } from "./en/track";
 import { enPos } from "./en/pos";
@@ -18,6 +19,7 @@ export const en = {
   ...enConnection,
   ...enStatus,
   ...enPrimitives,
+  ...enLabel,
   ...enReceipt,
   ...enBind,
   ...enIntake,

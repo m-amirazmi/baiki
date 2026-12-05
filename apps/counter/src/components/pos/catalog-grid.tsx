@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, SelectableTile, useT } from "@baiki/ui";
+import { Badge, Button, EmptyState, InfoMeta, SelectableTile, useT } from "@baiki/ui";
 import { PackageIcon, StoreIcon } from "lucide-react";
 import { formatSen } from "@baiki/shared";
 import type { CatalogRow } from "../../lib/db";
@@ -43,7 +43,11 @@ export function CatalogGrid({ items, online, availableFor, onAdd, onShowStock }:
                       {t("pos.onlineOnly")}
                     </Badge>
                   ) : available !== null ? (
-                    <span>{outOfStock ? t("pos.outOfStock") : t("pos.inStock", { count: available })}</span>
+                    outOfStock ? (
+                    <span>{t("pos.outOfStock")}</span>
+                  ) : (
+                    <InfoMeta label="stock" value={available} />
+                  )
                   ) : null}
                 </span>
               }
