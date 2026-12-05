@@ -33,19 +33,21 @@ dc() { docker compose --env-file .env.production -f docker-compose.prod.yml "$@"
 dc run --rm -w /app/packages/db api bunx drizzle-kit migrate
 ```
 
-Seeding: `packages/db/src/seed.ts` has no production mode. It always upserts the demo staff (owner `owner@afixgadget.my` /
-`Owner1234!`, PINs `1111`-`4444`), starter taxonomy and sample catalog stock. It is idempotent and does create the 4
-outlets and shop settings, and the importer needs an OWNER to exist, so for the first deploy:
+First-time seed: `packages/db/src/seed-production.ts` creates the shop settings, the 4 outlets and one OWNER, and
+nothing else (no demo staff, PINs, taxonomy or stock). It only inserts missing rows, so re-running it never overwrites
+admin edits or resets the owner's password or PIN.
 
 ```sh
-dc run --rm -w /app/packages/db api bun src/seed.ts
+dc run --rm -w /app/packages/db \
+  -e SEED_OWNER_EMAIL=owner@example.com -e SEED_OWNER_PASSWORD='<12+ chars>' -e SEED_OWNER_PIN='<4 digits>' \
+  api bun src/seed-production.ts
 ```
 
-then, before opening to staff, in the admin app: change the owner password, set real PINs, deactivate or edit the demo
-manager/frontdesk/technician accounts, and remove the sample catalog items. Known gap: a `SEED_MODE=production`
-(outlets + settings + owner only) is not implemented.
+The PIN must not be a repeated digit or `1234`. The demo seed (`src/seed.ts`) refuses to run when `NODE_ENV=production`.
+Then, in the admin app: add managers, front desk and technicians with their own PINs, and set up taxonomy and catalog
+(or import from Deepsky, section 4).
 
-Also set the owner email via admin if it should not stay `owner@afixgadget.my`, and review shop settings (receipt text,
+Review shop settings (receipt text,
 T&C) in `admin.afixgadget.my`.
 
 ## 4. Import Deepsky CSV per outlet
@@ -73,8 +75,9 @@ script runs from `apps/api`).
   (exercises `files.afixgadget.my` CORS) and open the receipt QR at `https://track.afixgadget.my/r/<token>`.
 - Cookies are `Secure` when `NODE_ENV=production` (`apps/api/src/lib/cookies.ts`, Better Auth `useSecureCookies`). CORS and
   Better Auth trusted origins come from `ADMIN_ORIGIN` / `COUNTER_ORIGIN` / `TRACKER_ORIGIN`.
-- RustFS CORS: `RUSTFS_CORS_ALLOWED_ORIGINS` is set in compose; confirm against your RustFS version. If photo PUTs fail with a
-  CORS error, set bucket CORS for the three origins via the S3 API. Public read of `VITE_STORAGE_PUBLIC_URL` objects also
+- RustFS CORS: the API sets the bucket CORS policy for the three origins on every start (`ensureBucket` in
+  `apps/api/src/lib/storage.ts`; verified against RustFS in dev). Check the API log for a `[storage] Could not set CORS`
+  warning if photo uploads fail. Public read of `VITE_STORAGE_PUBLIC_URL` objects also
   needs an anonymous-read bucket policy (not automated).
 
 ## 6. Backups

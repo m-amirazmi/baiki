@@ -16,20 +16,13 @@ import {
   stockMovements,
   users,
 } from "./schema";
+import { OUTLET_SEEDS, SHOP_SETTINGS_SEED } from "./seed-data";
 
-const TNC_CONTENT = [
-  "1. Devices left uncollected for more than 60 days after READY notification may be disposed of to recover storage and part costs.",
-  "2. AfixGadget is not responsible for pre-existing data loss; customers are advised to back up data prior to repair.",
-  "3. Liquid-damaged or dead-on-arrival devices carry diagnostic risk during board-level inspection.",
-  "4. Warranty covers only the specific replaced component and excludes physical impact, cracks, or subsequent liquid exposure.",
-].join("\n");
-
-const OUTLET_SEEDS = [
-  { code: "KT-HQ", name: "Kuala Terengganu HQ", address: "Kuala Terengganu, Terengganu", phone: "60199000001" },
-  { code: "DGN", name: "Dungun", address: "Dungun, Terengganu", phone: "60199000002" },
-  { code: "KMM", name: "Kemaman", address: "Kemaman, Terengganu", phone: "60199000003" },
-  { code: "BSU", name: "Besut", address: "Besut, Terengganu", phone: "60199000004" },
-];
+/** Demo seed: sample staff with known PINs and sample stock. Never for production (see seed-production.ts). */
+if (process.env.NODE_ENV === "production") {
+  console.error("Refusing to run the demo seed with NODE_ENV=production. Use `bun run db:seed:prod` (src/seed-production.ts).");
+  process.exit(1);
+}
 
 interface UserSeed {
   name: string;
@@ -89,16 +82,7 @@ async function seed() {
 
   await db.transaction(async (tx) => {
     // 1. Singleton shop_settings
-    const settingsPayload = {
-      shopName: "AfixGadget",
-      ssmNumber: "202403000000",
-      phone: "60199000001",
-      email: "admin@afixgadget.my",
-      receiptHeader: "AFIXGADGET SMARTPHONE REPAIR & ACCESSORIES",
-      receiptFooter: "Thank you for choosing AfixGadget!\nTrack your repair live via the QR code above.",
-      tncContent: TNC_CONTENT,
-      currency: "MYR" as const,
-    };
+    const settingsPayload = SHOP_SETTINGS_SEED;
     const [existingSettings] = await tx.select({ id: shopSettings.id }).from(shopSettings).limit(1);
     if (existingSettings) {
       await tx.update(shopSettings).set(settingsPayload).where(eq(shopSettings.id, existingSettings.id));
