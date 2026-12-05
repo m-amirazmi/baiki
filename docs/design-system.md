@@ -27,6 +27,8 @@ Reference screenshots (supplied by the owner) show these screens: terminal bind 
 
 - **`StatusChip`**: small square dot + uppercase mono text (`■ TERMINAL ACTIVE`, `■ ACTIVATION REQUIRED`). Dot colour is semantic: green = ok, yellow = attention, red = error, muted = neutral.
 - **`SelectableTile`**: a large tap target with an icon box on the left, title + subtitle, and a check icon on the right when selected. Selected state: `border-foreground bg-muted`. Used for device type, brand, model, category, and technician pickers. **Prefer tiles over radios/selects for pickers.**
+  - `size="lg"` (`min-h-28`, 64px icon box, `text-lg` title) is for the primary intake pickers (device type, brand, model). Its `meta` slot is one small mono muted line of stats: item counts in the subtitle, then this outlet's fixed count and the top model or top issue (`components/intake/taxonomy-meta.tsx`). Stats are online only; offline the meta line is hidden.
+  - Multi-select pickers (intake repair issues, admin issue categories) pass `role="checkbox"`; `selected` toggles. Single-choice pickers keep the default `role="radio"`.
 - **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). Full width with equal-width columns: one row on tablet and desktop, 3 per row on phones. Labels wrap. States: current (accent border + bg), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
 - **`StickyFooterNav`**: `← Previous` (outline) on the left, `Continue →` (primary) on the right. Pinned to the bottom of the content column with `env(safe-area-inset-bottom)` padding.
 - **`SummaryPanel`**: the right-hand review column (`REVIEW REPAIR INTAKE`, `CURRENT SALE`). Label/value rows split by separators, with the total in bold and money in mono.

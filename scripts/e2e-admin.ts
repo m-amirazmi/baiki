@@ -200,6 +200,35 @@ async function ownerFlows(browser: Browser, statePath: string) {
     await expect(page.getByRole("row", { name: new RegExp(staffName) })).toContainText(tr("form.inactive"));
   });
 
+  const issueName = `E2E Issue ${RUN}`;
+  type TreeIssues = { slug: string; issues: { name: string }[] }[];
+  const watchIssues = async () => {
+    const tree = await api<TreeIssues>(page, "GET", "/api/taxonomy/categories?scope=REPAIR");
+    return (tree.find((c) => c.slug === "smartwatches")?.issues ?? []).map((i) => i.name);
+  };
+  await step("repair issues: create one for Smartwatches, then deactivate it", page, async () => {
+    await page.goto(`${ADMIN}/catalog`);
+    await page.getByRole("tab", { name: tr("catalog.tabIssues") }).click();
+    await expect(page.getByRole("row", { name: /screen-crack/ })).toBeVisible();
+    await page.getByRole("button", { name: tr("issues.new") }).click();
+    await dialog(page).getByLabel(tr("form.name"), { exact: true }).fill(issueName);
+    await dialog(page).getByRole("checkbox", { name: "Smartwatches" }).click();
+    await audit(page, "repair issue modal");
+    await dialog(page).getByRole("button", { name: tr("form.save"), exact: true }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    const row = page.getByRole("row", { name: new RegExp(issueName) });
+    await expect(row).toContainText(`e2e-issue-${RUN}`);
+    await expect(row).toContainText("Smartwatches");
+    expect(await watchIssues()).toContain(issueName);
+    // Deactivate so repeated runs do not pile issues onto the counter picker.
+    await row.click();
+    await dialog(page).getByLabel(tr("form.active"), { exact: true }).click();
+    await dialog(page).getByRole("button", { name: tr("form.save"), exact: true }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole("row", { name: new RegExp(issueName) })).toContainText(tr("form.inactive"));
+    expect(await watchIssues()).not.toContain(issueName);
+  });
+
   await step("settings: edit the receipt footer, then restore it", page, async () => {
     await page.goto(`${ADMIN}/settings`);
     const footer = page.getByLabel(tr("settings.receiptFooter"), { exact: true });
