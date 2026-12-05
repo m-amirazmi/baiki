@@ -27,7 +27,7 @@ Reference screenshots (supplied by the owner) show these screens: terminal bind 
 
 - **`StatusChip`**: small square dot + uppercase mono text (`■ TERMINAL ACTIVE`, `■ ACTIVATION REQUIRED`). Dot colour is semantic: green = ok, yellow = attention, red = error, muted = neutral.
 - **`SelectableTile`**: a large tap target with an icon box on the left, title + subtitle, and a check icon on the right when selected. Selected state: `border-foreground bg-muted`. Used for device type, brand, model, category, and technician pickers. **Prefer tiles over radios/selects for pickers.**
-- **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). One row on tablet and desktop, a 3-column grid on phones. States: current (accent border + bg), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
+- **`StepperTabs`**: numbered boxes (`[1] DEVICE TYPE`). Full width with equal-width columns: one row on tablet and desktop, 3 per row on phones. Labels wrap. States: current (accent border + bg), complete (check icon), upcoming (muted). Each step reads `STEP n OF 6`.
 - **`StickyFooterNav`**: `← Previous` (outline) on the left, `Continue →` (primary) on the right. Pinned to the bottom of the content column with `env(safe-area-inset-bottom)` padding.
 - **`SummaryPanel`**: the right-hand review column (`REVIEW REPAIR INTAKE`, `CURRENT SALE`). Label/value rows split by separators, with the total in bold and money in mono.
 - **`SegmentedToggle`**: joined buttons (`EN | MS`, `DARK | LIGHT`). The active segment is filled `primary`.
@@ -135,8 +135,8 @@ Counters run on PCs, iPads/Android tablets and phones. Design for fingers first,
 
 | Width | Admin sidebar | Counter top bar | Side panel (review / cart) | Stepper | Footer actions |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| ≥ 1280px (`xl`) | Full, labelled | Tabs + search field + staff name | Fixed right column | All steps visible | Sticky bottom of content |
-| 768–1279px (`md`–`lg`) | Icon rail | Tabs + slim search, staff initials | Collapsible bottom sheet with a summary bar (total + CTA) | All steps, compact labels | Sticky |
+| ≥ 1280px (`xl`) | Full, labelled | Tabs + search field + staff name | Fixed right column | One full-width row, equal columns | Sticky bottom of content |
+| 768–1279px (`md`–`lg`) | Icon rail | Tabs + slim search, staff initials | Collapsible bottom sheet with a summary bar (total + CTA) | One full-width row, equal columns, labels wrap | Sticky |
 | < 768px | Off-canvas drawer (hamburger in header) | Tabs in a bottom bar, search as an icon | Bottom sheet trigger bar | 3-column grid, all steps visible, labels wrap | Sticky, full-width buttons |
 
 Tile grids are `grid-cols-1 sm:grid-cols-2 xl:grid-cols-3` for brand/model and `xl:grid-cols-4` for categories.
