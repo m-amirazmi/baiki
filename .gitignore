@@ -44,3 +44,6 @@ yarn-error.log*
 # Playwright output (scripts/visual-check.ts, scripts/e2e.ts)
 scripts/.out/
 test-results/
+
+# Claude Code local state and worktrees
+.claude/
