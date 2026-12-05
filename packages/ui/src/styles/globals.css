@@ -18,6 +18,8 @@
   --color-foreground: var(--foreground);
   --color-field: var(--field);
   --color-field-foreground: var(--field-foreground);
+  --color-paper: var(--paper);
+  --color-paper-foreground: var(--paper-foreground);
   --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-fira-code), ui-monospace, SFMono-Regular, monospace;
   --font-serif: var(--font-merriweather), Georgia, serif;
@@ -81,6 +83,8 @@
   --font-outfit: "Outfit Variable";
   --font-fira-code: "Fira Code Variable";
   --control-h: 3rem;
+  /* Counter top bar only: navigation is not the operational focus (design-system 1.1). */
+  --nav-control-h: 2.5rem;
 
   --background: #f5f5f7;
   --foreground: #1d1d1f;
@@ -90,6 +94,9 @@
   --popover-foreground: #1d1d1f;
   --field: #ffffff;
   --field-foreground: #1d1d1f;
+  /* Document surfaces (T&C text) stay light in both themes, like paper. */
+  --paper: #ffffff;
+  --paper-foreground: #1d1d1f;
   --primary: oklch(0.18 0.01 260);
   --primary-foreground: oklch(0.98 0 0);
   --secondary: #e4e4e7;
@@ -140,6 +147,8 @@
   --popover-foreground: #f5f5f5;
   --field: #141417;
   --field-foreground: #f5f5f5;
+  --paper: #ffffff;
+  --paper-foreground: #1d1d1f;
   --primary: oklch(0.86 0.17 92);
   --primary-foreground: oklch(0.15 0.02 90);
   --secondary: #e6b800;

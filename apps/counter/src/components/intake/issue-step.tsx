@@ -1,16 +1,22 @@
 import { CurrencyInput, FormField, Input, Textarea, useT } from "@baiki/ui";
-import type { StepProps } from "./step-props";
+import { findSelection } from "../../lib/intake-draft";
+import { IssuePicker } from "./issue-picker";
+import type { TaxonomyStepProps } from "./step-props";
 
-export function IssueStep({ draft, onChange }: StepProps) {
+export function IssueStep({ draft, onChange, tree }: TaxonomyStepProps) {
   const { t } = useT();
+  const issues = findSelection(tree, draft).category?.issues ?? [];
   return (
     <div className="flex flex-col gap-6">
-      <FormField label={t("intake.reportedIssue")}>
+      {issues.length > 0 ? (
+        <IssuePicker issues={issues} selectedIds={draft.issueIds} onChange={(issueIds) => onChange({ issueIds })} />
+      ) : null}
+      <FormField label={t(issues.length > 0 ? "intake.issueDetailOptional" : "intake.reportedIssue")}>
         {(control) => (
           <Textarea
             {...control}
             rows={4}
-            placeholder={t("intake.issuePlaceholder")}
+            placeholder={t(issues.length > 0 ? "intake.issueDetailPlaceholder" : "intake.issuePlaceholder")}
             value={draft.reportedIssue}
             onChange={(event) => onChange({ reportedIssue: event.target.value })}
           />

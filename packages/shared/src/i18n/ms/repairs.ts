@@ -10,6 +10,7 @@ export const msRepairs: Record<keyof typeof enRepairs, string> = {
   "repairs.offlineNote":
     "Sejarah pembaikan dibaca daripada pelayan. Tiket yang disimpan luar talian akan disegerakkan apabila anda bersambung semula.",
   "repairs.empty": "Tiada tiket pembaikan yang sepadan dengan penapis ini.",
+  "repairs.reprint": "Cetak semula resit",
   "repairs.ticketFallback": "Tiket pembaikan",
   "repairs.loadingDetails": "Memuatkan butiran tiket",
   "repairs.diagnosticNotes": "Nota diagnostik",

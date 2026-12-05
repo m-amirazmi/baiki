@@ -22,6 +22,27 @@
       "when": 1796405889729,
       "tag": "0002_stock_movements_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796465961426,
+      "tag": "0003_classy_radioactive_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796470720731,
+      "tag": "0004_supreme_wallow",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796474806477,
+      "tag": "0005_repair_rework_warranty",
+      "breakpoints": true
     }
   ]
 }

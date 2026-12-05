@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
+  InfoBadge,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -12,13 +13,14 @@ import {
   useT,
 } from "@baiki/ui";
 import { MessageCircleIcon } from "lucide-react";
-import { formatSen } from "@baiki/shared";
+import { formatIssueSummary, formatSen } from "@baiki/shared";
 import { api } from "../lib/api";
 import { unwrap } from "../lib/api-error";
 import { formatDateTime } from "../lib/format";
 import { useTechnicians } from "../lib/queries";
 import { useSession } from "../lib/session-context";
 import type { HandoffTarget } from "../lib/whatsapp";
+import { RepairReprint } from "./repair-reprint";
 
 interface RepairDetailDrawerProps {
   repairId: string | null;
@@ -54,12 +56,17 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
           </p>
         ) : repair ? (
           <div className="flex flex-col gap-4">
-            <StatusBadge status={repair.status} className="self-start" />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={repair.status} />
+              {repair.reworkOf ? (
+                <InfoBadge data-testid="drawer-rework-of" label="rework" value={repair.reworkOf.ticketNumber} />
+              ) : null}
+            </div>
             <dl className="grid gap-3 text-sm">
               {[
                 [t("common.customer"), t("intake.customerWithPhone", { name: repair.customerName, phone: repair.customerPhone })],
                 [t("common.imei"), repair.imeiOrSerial ?? "-"],
-                [t("common.issue"), repair.reportedIssue],
+                [t("common.issue"), formatIssueSummary(repair.issues.map((i) => i.name), repair.reportedIssue)],
                 [t("repairs.diagnosticNotes"), repair.diagnosticNotes ?? "-"],
                 [t("common.estimate"), formatSen(repair.estimatedCostSen)],
                 [t("common.deposit"), formatSen(repair.depositPaidSen)],
@@ -99,6 +106,7 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
               <MessageCircleIcon />
               {t("common.technicianHandoff")}
             </Button>
+            <RepairReprint repair={repair} />
           </div>
         ) : null}
       </SheetContent>

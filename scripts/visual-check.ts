@@ -6,7 +6,7 @@
  *
  * Binds a fresh browser context to KT-HQ as owner, unlocks with FRONTDESK PIN 3333, then screenshots
  * each route in dark/light at 390/820/1440px. Fails (exit 1) when any control is not 48px (xl 56px
- * CTAs excepted) or a screen shows more than one field surface colour. `bun run test:e2e` runs this too.
+ * CTAs and the 40px counter top bar excepted) or a screen shows more than one field surface colour. `bun run test:e2e` runs this too.
  */
 import { chromium, type Browser } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -24,7 +24,7 @@ import {
   type ControlIssue,
 } from "./lib/browser";
 
-const ROUTES = ["/", "/sales", "/intake", "/repairs"] as const;
+const ROUTES = ["/", "/intake", "/records", "/records?tab=repairs"] as const;
 
 export interface VisualResult {
   issues: ControlIssue[];
@@ -62,7 +62,7 @@ export async function runVisualCheck(browser: Browser, out: string): Promise<Vis
       for (const route of ROUTES) {
         await page.goto(`${BASE}${route}`);
         await page.waitForLoadState("networkidle");
-        const name = `${route === "/" ? "home" : route.slice(1)}-${vp.name}-${theme}`;
+        const name = `${route === "/" ? "home" : route.slice(1).replace(/\?tab=/, "-")}-${vp.name}-${theme}`;
         await page.screenshot({ path: join(out, `${name}.png`), fullPage: true });
         result.issues.push(...(await measureControls(page, `${route} @${vp.name} ${theme}`)));
         const surfaces = await fieldSurfaces(page);

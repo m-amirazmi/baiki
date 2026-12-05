@@ -57,6 +57,20 @@ export const brandNodeSchema = z.object({
   isActive: z.boolean().optional(),
   models: z.array(modelNodeSchema),
 });
+/** Stable key for a predefined repair issue, e.g. `screen-crack`. */
+export const REPAIR_ISSUE_SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** A predefined repair issue as nested under a category in the tree. */
+export const issueNodeSchema = z.object({
+  id: uuidSchema,
+  slug: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  /** Present on the admin tree, which includes inactive entries. */
+  isActive: z.boolean().optional(),
+});
+export type IssueNode = z.infer<typeof issueNodeSchema>;
+
 export const categoryTreeSchema = z.object({
   id: uuidSchema,
   name: z.string(),
@@ -66,6 +80,8 @@ export const categoryTreeSchema = z.object({
   scopes: z.array(taxonomyScopeSchema),
   isActive: z.boolean().optional(),
   brands: z.array(brandNodeSchema),
+  /** Repair issues that apply to this category. Defaults to [] so trees cached before issues existed still parse. */
+  issues: z.array(issueNodeSchema).default([]),
 });
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
 
@@ -90,3 +106,40 @@ export const modelSchema = z.object({
   isActive: z.boolean(),
 });
 export type ModelDto = z.infer<typeof modelSchema>;
+
+export const repairIssueSchema = z.object({
+  id: uuidSchema,
+  slug: z.string(),
+  name: z.string(),
+  sortOrder: z.number().int(),
+  isActive: z.boolean(),
+  categoryIds: z.array(uuidSchema),
+});
+export type RepairIssueDto = z.infer<typeof repairIssueSchema>;
+
+const issueFields = {
+  slug: z.string().trim().min(1).max(64).regex(REPAIR_ISSUE_SLUG_REGEX, "Use lowercase letters, numbers and dashes"),
+  name: z.string().trim().min(1).max(80),
+  sortOrder,
+  isActive: z.boolean(),
+  categoryIds: z.array(uuidSchema).max(50),
+};
+export const createRepairIssueSchema = z.object({
+  ...issueFields,
+  sortOrder: sortOrder.optional(),
+  isActive: z.boolean().optional(),
+  categoryIds: issueFields.categoryIds.default([]),
+});
+export type CreateRepairIssueInput = z.infer<typeof createRepairIssueSchema>;
+/** Omitted fields (including `categoryIds`) are left untouched; `categoryIds` replaces the links when sent. */
+export const updateRepairIssueSchema = z.object(issueFields).partial();
+export type UpdateRepairIssueInput = z.infer<typeof updateRepairIssueSchema>;
+
+const statsEntry = { total: z.number().int(), fixed: z.number().int() };
+/** Repair counts for the counter's own outlet, keyed by category / brand / model id. */
+export const repairStatsSchema = z.object({
+  categories: z.record(z.string(), z.object({ ...statsEntry, topModelName: z.string().nullable() })),
+  brands: z.record(z.string(), z.object({ ...statsEntry, topModelName: z.string().nullable() })),
+  models: z.record(z.string(), z.object({ ...statsEntry, topIssueName: z.string().nullable() })),
+});
+export type RepairStats = z.infer<typeof repairStatsSchema>;

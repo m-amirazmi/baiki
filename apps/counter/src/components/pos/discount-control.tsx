@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Button, CurrencyInput, FormField, useT } from "@baiki/ui";
+import { Button, CurrencyInput, FormField, InfoBadge, useT } from "@baiki/ui";
 import { formatSen } from "@baiki/shared";
 import { hasValidApproval, type CartState } from "../../lib/pos-cart";
 
@@ -26,9 +26,7 @@ export function DiscountControl({ cart, subtotalSen, online, onApply, onRemove }
           <span className="text-sm font-semibold">{t("pos.discount")}</span>
           <span className="font-mono text-sm font-bold">-{formatSen(cart.discountSen)}</span>
         </div>
-        <Badge variant="outline" className="self-start">
-          {t("pos.discount.approvedBy", { name: cart.approval.approverName })}
-        </Badge>
+        <InfoBadge className="self-start" label="approved" value={cart.approval.approverName} />
         <Button
           type="button"
           variant="outline"

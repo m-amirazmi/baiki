@@ -42,11 +42,11 @@ export const inventoryRoutes = new Elysia({ prefix: "/inventory", name: "invento
   .get(
     "/items",
     async ({ query, cookie, request }) => {
-      // Admin origin -> admin session (sees inactive items); otherwise any unlocked counter staff.
+      // Admin origin -> admin session (sees inactive items and cost); otherwise any unlocked counter staff.
       const isAdmin = request.headers.get("origin") === env.ADMIN_ORIGIN;
       if (isAdmin) await resolveAdmin(request, true);
       else await resolveCounter(cookie as CookieJar, request, true);
-      return listItems(query, { includeInactive: isAdmin });
+      return listItems(query, { includeInactive: isAdmin, includeCost: isAdmin });
     },
     {
       query: inventoryItemsQuerySchema,

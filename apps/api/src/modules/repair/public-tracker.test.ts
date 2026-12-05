@@ -43,11 +43,12 @@ describe("public tracker", () => {
     expect(Object.keys(body).sort()).toEqual(
       [
         "attachments", "createdAt", "deviceLabel", "diagnosticNotes", "estimatedCostSen", "finalTotalSen",
-        "items", "outletName", "outletPhone", "shopInfo", "statusLogs", "status", "ticketNumber",
+        "items", "outletName", "outletPhone", "reworkOfTicketNumber", "shopInfo", "statusLogs", "status", "ticketNumber",
       ].sort(),
     );
     expect(body.status).toBe("INTAKE");
     expect(body.ticketNumber).toBe(t.ticketNumber);
+    expect(body.reworkOfTicketNumber).toBeNull();
   });
 
   test("strips sensitive data and signs attachment urls", async () => {

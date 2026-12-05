@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, pgEnum, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { ATTACHMENT_STAGES, REPAIR_LINE_TYPES, REPAIR_STATUSES } from "@baiki/shared";
 import { createdAt, id, sen, updatedAt } from "./_columns";
 import { users } from "./auth";
@@ -51,11 +51,14 @@ export const repairTickets = pgTable(
     intakeById: uuid("intake_by_id")
       .notNull()
       .references(() => users.id),
-    customerSignature: text("customer_signature").notNull(),
+    /** Optional PNG data URL; `signedAt` is when the customer accepted the T&C (with or without a signature). */
+    customerSignature: text("customer_signature"),
     signedAt: timestamp("signed_at", { withTimezone: true }).notNull(),
     tncSnapshot: text("tnc_snapshot").notNull(),
     // Plain uuid (no FK) to avoid repair <-> sales import cycle; modelled in relations.ts.
     saleId: uuid("sale_id"),
+    /** Warranty rework: the COMPLETED ticket (same customer, any outlet) this one redoes. */
+    reworkOfTicketId: uuid("rework_of_ticket_id").references((): AnyPgColumn => repairTickets.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -69,6 +72,7 @@ export const repairTickets = pgTable(
     index("repair_tickets_assigned_tech_idx").on(t.assignedTechId),
     index("repair_tickets_imei_idx").on(t.imeiOrSerial),
     index("repair_tickets_sale_idx").on(t.saleId),
+    index("repair_tickets_rework_of_idx").on(t.reworkOfTicketId),
   ],
 );
 

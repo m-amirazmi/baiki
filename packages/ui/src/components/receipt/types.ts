@@ -17,6 +17,8 @@ export interface RepairIntakeReceiptData {
   deviceLabel: string;
   imeiOrSerial?: string | null;
   reportedIssue: string;
+  /** Picked predefined issues, printed before the free-text detail. */
+  issueNames?: string[];
   estimatedCostSen: number;
   depositPaidSen: number;
   /** Full URL encoded in the QR, e.g. `${VITE_TRACKER_URL}/r/${trackingToken}`. */
@@ -24,6 +26,8 @@ export interface RepairIntakeReceiptData {
   /** Frozen shop_settings.tncContent. */
   tncSnapshot: string;
   signatureDataUrl?: string | null;
+  /** Ticket number this repair reworks under warranty. */
+  reworkOfTicketNumber?: string | null;
 }
 
 export interface SaleReceiptLine {

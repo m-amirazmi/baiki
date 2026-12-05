@@ -35,11 +35,15 @@ export interface IntakeReceiptSnapshot {
   deviceLabel: string;
   imeiOrSerial: string | null;
   reportedIssue: string;
+  /** Picked predefined issues; missing on snapshots saved before issues existed. */
+  issueNames?: string[];
   estimatedCostSen: number;
   depositPaidSen: number;
   tncSnapshot: string;
   techName: string | null;
   techPhone: string | null;
+  /** Warranty rework source ticket number; absent on snapshots saved before rework existed. */
+  reworkOfTicketNumber?: string | null;
 }
 
 interface OutboxBase {

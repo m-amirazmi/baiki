@@ -1,25 +1,33 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Button, PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
-import { formatSen, generateRepairToken } from "@baiki/shared";
-import { BrandModelStep } from "../components/intake/brand-model-step";
-import { CustomerStep } from "../components/intake/customer-step";
-import { DeviceTypeStep } from "../components/intake/device-type-step";
+import { PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
+import { formatIssueSummary, formatSen, generateRepairToken, type KnownDevice } from "@baiki/shared";
 import { IntakeReceiptView } from "../components/intake/intake-receipt-view";
+import { IntakeStepBody } from "../components/intake/intake-step-body";
 import { IntakeSummaryPanel } from "../components/intake/intake-summary-panel";
-import { IssueStep } from "../components/intake/issue-step";
-import { SummaryStep } from "../components/intake/summary-step";
-import { TermsSignatureStep } from "../components/intake/terms-signature-step";
+import { ReworkChoiceDialog } from "../components/intake/rework-choice-dialog";
+import { StepSkeleton } from "../components/intake/step-skeleton";
+import { TermsDialog } from "../components/intake/terms-dialog";
 import { OfflineNotice } from "../components/offline-notice";
 import {
+  applyDraftChange,
   buildIntakePayload,
   deviceLabel as labelFor,
   EMPTY_DRAFT,
   INTAKE_STEPS,
+  TERMS_STEP,
+  intakeReceiptSnapshot,
   isStepComplete,
+  issueNames,
+  knownDevicePatch,
+  reworkChoicePatch,
+  stepIndex,
   type IntakeDraft,
 } from "../lib/intake-draft";
 import { enqueueIntake, processOutbox } from "../lib/outbox";
 import { useShopSettings, useTaxonomy, useTechnicians } from "../lib/queries";
+import { useCustomerLookup } from "../lib/use-customer-lookup";
+import { useIntakePhoneParam } from "../lib/use-intake-phone-param";
+import { useRepairStats } from "../lib/use-repair-stats";
 import { useSession } from "../lib/session-context";
 import { uuidv7 } from "../lib/uuid";
 
@@ -29,32 +37,42 @@ export function IntakePage() {
   const taxonomy = useTaxonomy("REPAIR");
   const shop = useShopSettings();
   const technicians = useTechnicians(terminal.outlet.id);
+  const stats = useRepairStats(terminal.outlet.id).data;
 
   const [draft, setDraft] = useState<IntakeDraft>(EMPTY_DRAFT);
   const [step, setStep] = useState(0);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
+  // A known device still under warranty waits here until staff choose rework or a new repair.
+  const [reworkDevice, setReworkDevice] = useState<KnownDevice | null>(null);
   // One id per intake draft: replays of this ticket are idempotent server-side.
   const mutationId = useRef(uuidv7());
   // Generated here so the receipt QR is final even when printed offline.
   const trackingToken = useRef(generateRepairToken());
 
-  const patch = useCallback((change: Partial<IntakeDraft>) => setDraft((current) => ({ ...current, ...change })), []);
+  const patch = useCallback((change: Partial<IntakeDraft>) => setDraft((current) => applyDraftChange(current, change)), []);
   const tree = useMemo(() => taxonomy.data ?? [], [taxonomy.data]);
   const techs = useMemo(() => technicians.data ?? [], [technicians.data]);
   const tech = techs.find((item) => item.id === draft.techId) ?? null;
   const label = labelFor(tree, draft);
-  const last = step === INTAKE_STEPS.length - 1;
+  const stepKey = INTAKE_STEPS[step]?.key ?? "summary";
+  const last = stepKey === "summary";
+  const lookup = useCustomerLookup(draft.phone);
 
-  const reset = () => {
-    setDraft(EMPTY_DRAFT);
+  // A fresh draft, optionally for a phone handed over by global search.
+  const reset = useCallback((phone = "") => {
+    setDraft({ ...EMPTY_DRAFT, phone });
     setStep(0);
     setSubmittedId(null);
     setSubmitError(null);
+    setTermsOpen(false);
+    setReworkDevice(null);
     mutationId.current = uuidv7();
     trackingToken.current = generateRepairToken();
-  };
+  }, []);
+  useIntakePhoneParam(reset);
 
   const submit = async () => {
     const payload = buildIntakePayload(draft, tree, mutationId.current, trackingToken.current);
@@ -62,19 +80,13 @@ export function IntakePage() {
     setSaving(true);
     setSubmitError(null);
     try {
-      await enqueueIntake(payload, {
+      const receipt = intakeReceiptSnapshot(payload, draft, {
+        tree,
         outletName: terminal.outlet.name,
-        customerName: payload.customer.name,
-        customerPhone: payload.customer.phone,
-        deviceLabel: payload.deviceLabel,
-        imeiOrSerial: payload.imeiOrSerial ?? null,
-        reportedIssue: payload.reportedIssue,
-        estimatedCostSen: payload.estimatedCostSen,
-        depositPaidSen: payload.depositPaidSen,
         tncSnapshot: shop.data.tncContent,
-        techName: tech?.name ?? null,
-        techPhone: tech?.phone ?? null,
-      }, staff.id);
+        tech,
+      });
+      await enqueueIntake(payload, receipt, staff.id);
       setSubmittedId(payload.clientMutationId);
       if (navigator.onLine) void processOutbox(staff.id);
     } catch (cause) {
@@ -85,79 +97,98 @@ export function IntakePage() {
   };
 
   if (submittedId && shop.data) {
-    return <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={reset} />;
+    return (
+      <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={() => reset()} />
+    );
   }
 
+  // A known device fills the pickers it can and jumps past them (to Issues when the model still exists).
+  // One under warranty first asks whether this is a rework of its last repair.
+  const applyKnown = (device: KnownDevice, rework: boolean) => {
+    const picked = knownDevicePatch(tree, draft, device);
+    patch({ ...picked.patch, ...reworkChoicePatch(device, rework) });
+    setReworkDevice(null);
+    setStep(stepIndex(picked.next));
+  };
+  const pickKnown = (device: KnownDevice) => (device.rework ? setReworkDevice(device) : applyKnown(device, false));
+
+  // Leaving the issues step asks the customer to accept the T&C (and sign) before technician assignment.
+  const next = () => {
+    if (step === TERMS_STEP - 1 && !isStepComplete("terms", draft)) setTermsOpen(true);
+    else setStep(step + 1);
+  };
+
   const rows = [
-    { label: t("common.device"), value: label || "-" },
-    { label: t("common.issue"), value: draft.reportedIssue.trim() || "-" },
+    ...(draft.reworkOf ? [{ label: t("label.rework"), value: draft.reworkOf.ticketNumber, mono: true }] : []),
     { label: t("common.customer"), value: draft.customerName.trim() || "-" },
+    { label: t("common.device"), value: label || "-" },
+    { label: t("common.issue"), value: formatIssueSummary(issueNames(tree, draft), draft.reportedIssue) || "-" },
     { label: t("common.estimate"), value: formatSen(draft.estimatedCostSen), mono: true },
     { label: t("common.deposit"), value: formatSen(draft.depositPaidSen), mono: true },
   ];
 
-  const body = () => {
-    switch (step) {
-      case 0:
-        return <DeviceTypeStep tree={tree} draft={draft} onChange={patch} />;
-      case 1:
-        return <BrandModelStep tree={tree} draft={draft} onChange={patch} />;
-      case 2:
-        return <IssueStep draft={draft} onChange={patch} />;
-      case 3:
-        return <CustomerStep draft={draft} onChange={patch} />;
-      case 4:
-        return (
-          <TermsSignatureStep draft={draft} onChange={patch} technicians={techs} tncContent={shop.data?.tncContent ?? null} />
-        );
-      default:
-        return <SummaryStep draft={draft} deviceLabel={label} techName={tech?.name ?? null} />;
-    }
-  };
-
   return (
-    <div className="flex min-h-full flex-col">
-      <div className="flex flex-col gap-4 p-4 md:p-6">
-        <PageHeader
-          eyebrow={t("intake.eyebrow")}
-          title={t("intake.title")}
-          actions={
-            <span className="font-mono text-sm uppercase text-muted-foreground">
-              {t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}
-            </span>
-          }
-        />
-        <StepperTabs steps={INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }))} current={step} onStepClick={setStep} />
-      </div>
-      <div className="grid flex-1 content-start gap-6 px-4 pb-6 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          {taxonomy.isPending ? (
-            <Skeleton className="h-64 w-full" />
-          ) : taxonomy.error ? (
-            <OfflineNotice>{t("intake.deviceListUnavailable")}</OfflineNotice>
-          ) : (
-            body()
-          )}
-          {last ? (
-            <div className="flex flex-col gap-2">
-              {submitError ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {submitError}
-                </p>
-              ) : null}
-              <Button type="button" size="xl" disabled={saving || !shop.data} onClick={() => void submit()}>
-                {t("intake.createTicket")}
-              </Button>
-            </div>
-          ) : null}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-6 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-4">
+          <PageHeader
+            eyebrow={t("intake.eyebrow")}
+            title={t("intake.title")}
+            description={
+              <span className="font-mono text-sm uppercase">{t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}</span>
+            }
+          />
+          <StepperTabs steps={INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }))} current={step} onStepClick={setStep} />
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {termsOpen ? (
+              <StepSkeleton />
+            ) : stepKey !== "customer" && taxonomy.isPending ? (
+              <Skeleton className="h-64 w-full" />
+            ) : stepKey !== "customer" && taxonomy.error ? (
+              <OfflineNotice>{t("intake.deviceListUnavailable")}</OfflineNotice>
+            ) : (
+              <IntakeStepBody
+                step={stepKey}
+                draft={draft}
+                onChange={patch}
+                tree={tree}
+                stats={stats}
+                lookup={lookup}
+                technicians={techs}
+                onPickKnown={pickKnown}
+                onReviewTerms={() => setTermsOpen(true)}
+              />
+            )}
+            {last && submitError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {submitError}
+              </p>
+            ) : null}
+          </div>
         </div>
         <IntakeSummaryPanel rows={rows} estimateSen={draft.estimatedCostSen} depositSen={draft.depositPaidSen} />
       </div>
       <StickyFooterNav
+        className="shrink-0"
         onPrevious={step > 0 ? () => setStep(step - 1) : undefined}
-        onNext={!last ? () => setStep(step + 1) : undefined}
-        nextDisabled={!isStepComplete(step, draft)}
+        onNext={last ? () => void submit() : next}
+        nextLabel={last ? t("intake.createTicket") : undefined}
+        nextDisabled={last ? saving || !shop.data : !isStepComplete(stepKey, draft)}
       />
+      <ReworkChoiceDialog device={reworkDevice} onChoose={applyKnown} onCancel={() => setReworkDevice(null)} />
+      {termsOpen ? (
+        <TermsDialog
+          open
+          onOpenChange={setTermsOpen}
+          tncContent={shop.data?.tncContent ?? null}
+          accepted={draft.accepted}
+          onAccept={(signature) => {
+            patch({ signature, accepted: true });
+            setTermsOpen(false);
+            setStep(TERMS_STEP);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

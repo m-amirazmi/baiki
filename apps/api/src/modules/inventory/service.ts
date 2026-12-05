@@ -84,7 +84,7 @@ async function stockFor(itemIds: string[], outletId?: string): Promise<Map<strin
 
 export async function listItems(
   q: InventoryItemsQuery,
-  opts: { includeInactive: boolean },
+  opts: { includeInactive: boolean; includeCost: boolean },
 ): Promise<InventoryItemDto[]> {
   const conds = [];
   if (!opts.includeInactive) conds.push(eq(catalogItems.isActive, true));
@@ -109,7 +109,10 @@ export async function listItems(
     rows.map((r) => r.id),
     q.outletId,
   );
-  return rows.map((r) => toDto(r, r.trackStock ? (stock.get(r.id) ?? []) : []));
+  return rows.map((r) => {
+    const dto = toDto(r, r.trackStock ? (stock.get(r.id) ?? []) : []);
+    return opts.includeCost ? dto : { ...dto, costPriceSen: null };
+  });
 }
 
 export async function getItem(id: string): Promise<InventoryItemDto> {

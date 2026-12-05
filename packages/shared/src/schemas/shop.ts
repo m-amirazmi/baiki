@@ -2,6 +2,8 @@ import { z } from "zod/v4";
 import { CURRENCIES } from "../enums";
 import { nullableTrimmed, uuidSchema } from "./common";
 
+export const repairWarrantyDaysSchema = z.number().int().min(0).max(365);
+
 export const shopSettingsSchema = z.object({
   id: uuidSchema,
   shopName: z.string(),
@@ -12,6 +14,8 @@ export const shopSettingsSchema = z.object({
   receiptFooter: z.string().nullable(),
   tncContent: z.string(),
   currency: z.enum(CURRENCIES),
+  /** 0 disables warranty rework. */
+  repairWarrantyDays: repairWarrantyDaysSchema,
   updatedAt: z.iso.datetime(),
 });
 export type ShopSettings = z.infer<typeof shopSettingsSchema>;
@@ -25,6 +29,7 @@ export const updateShopSettingsSchema = z
     receiptHeader: nullableTrimmed,
     receiptFooter: nullableTrimmed,
     tncContent: z.string().min(1),
+    repairWarrantyDays: repairWarrantyDaysSchema,
   })
   .partial();
 export type UpdateShopSettingsInput = z.infer<typeof updateShopSettingsSchema>;

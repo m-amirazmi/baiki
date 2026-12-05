@@ -26,7 +26,12 @@ export function WhatsappHandoffModal({ target, onOpenChange }: WhatsappHandoffMo
           <div className="border bg-white p-3">
             <QRCodeSVG value={trackerUrl("t", target.techToken)} size={200} marginSize={1} />
           </div>
-          <p className="font-mono text-sm">{target.ticketNumber}</p>
+          <div className="flex w-full flex-col items-center gap-1">
+            <p className="font-mono text-sm">{target.ticketNumber}</p>
+            <p className="w-full break-all text-center font-mono text-xs text-muted-foreground select-all">
+              {trackerUrl("t", target.techToken)}
+            </p>
+          </div>
           {link ? (
             <Button asChild size="xl" className="w-full">
               <a href={link} target="_blank" rel="noreferrer">

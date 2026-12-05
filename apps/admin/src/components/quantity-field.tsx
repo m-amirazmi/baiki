@@ -7,12 +7,13 @@ interface QuantityFieldProps {
   onChange: (value: string) => void;
   readOnly?: boolean;
   helper?: ReactNode;
+  error?: string;
 }
 
 /** Whole-number entry with the numeric keypad. Keeps digits only. */
-export function QuantityField({ label, value, onChange, readOnly, helper }: QuantityFieldProps) {
+export function QuantityField({ label, value, onChange, readOnly, helper, error }: QuantityFieldProps) {
   return (
-    <FormField label={label} helper={helper}>
+    <FormField label={label} helper={helper} error={error}>
       {(control) => (
         <Input
           {...control}

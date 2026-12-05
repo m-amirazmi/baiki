@@ -46,7 +46,7 @@ export function formFromItem(item: InventoryItemDto): ItemForm {
     categoryId: item.categoryId ?? NONE,
     brandId: item.brandId ?? NONE,
     modelId: item.modelId ?? NONE,
-    costPriceSen: item.costPriceSen,
+    costPriceSen: item.costPriceSen ?? 0,
     sellingPriceSen: item.sellingPriceSen,
     isSerialized: item.isSerialized,
     trackStock: item.trackStock,

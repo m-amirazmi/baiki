@@ -3,28 +3,50 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Button,
   Input,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
+  SegmentedToggle,
   SelectValue,
   useOnlineStatus,
   useT,
 } from "@baiki/ui";
 import { REPAIR_STATUSES, type RepairStatus } from "@baiki/shared";
-import { RepairDetailDrawer } from "../components/repair-detail-drawer";
-import { RepairHistoryTable } from "../components/repair-history-table";
-import { OfflineNotice } from "../components/offline-notice";
-import { WhatsappHandoffModal } from "../components/whatsapp-handoff-modal";
-import type { HandoffTarget } from "../lib/whatsapp";
-import { api } from "../lib/api";
-import { unwrap } from "../lib/api-error";
-import { useSession } from "../lib/session-context";
+import { RepairDetailDrawer } from "../repair-detail-drawer";
+import { RepairHistoryTable } from "../repair-history-table";
+import { OfflineNotice } from "../offline-notice";
+import { ReadyRepairs } from "./ready-repairs";
+import { WhatsappHandoffModal } from "../whatsapp-handoff-modal";
+import type { HandoffTarget } from "../../lib/whatsapp";
+import { api } from "../../lib/api";
+import { unwrap } from "../../lib/api-error";
+import { useSession } from "../../lib/session-context";
 
 const PAGE_SIZE = 20;
+type RepairView = "READY" | "ALL";
 
-export function RepairsPage() {
+/** Repairs of this branch: tickets ready for pickup (Collect & pay) or the full searchable history. */
+export function RepairRecords() {
+  const { t } = useT();
+  const [view, setView] = useState<RepairView>("READY");
+  return (
+    <div className="flex flex-col gap-4">
+      <SegmentedToggle
+        aria-label={t("repairQueue.view")}
+        options={[
+          { value: "READY", label: t("repairQueue.ready") },
+          { value: "ALL", label: t("records.allRepairs") },
+        ]}
+        value={view}
+        onValueChange={setView}
+      />
+      {view === "READY" ? <ReadyRepairs /> : <RepairHistory />}
+    </div>
+  );
+}
+
+function RepairHistory() {
   const { t } = useT();
   const online = useOnlineStatus();
   const { terminal, staff } = useSession();
@@ -56,8 +78,7 @@ export function RepairsPage() {
   const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
-      <PageHeader eyebrow={t("repairs.eyebrow")} title={t("repairs.title")} description={terminal.outlet.name} />
+    <div className="flex flex-col gap-4">
       {!online ? (
         <OfflineNotice>{t("repairs.offlineNote")}</OfflineNotice>
       ) : null}

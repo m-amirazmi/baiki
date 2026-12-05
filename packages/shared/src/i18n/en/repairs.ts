@@ -7,6 +7,7 @@ export const enRepairs = {
   "repairs.allStatuses": "All statuses",
   "repairs.offlineNote": "Repair history is read from the server. Tickets saved offline sync when you reconnect.",
   "repairs.empty": "No repair tickets match these filters.",
+  "repairs.reprint": "Reprint receipt",
   "repairs.ticketFallback": "Repair ticket",
   "repairs.loadingDetails": "Loading ticket details",
   "repairs.diagnosticNotes": "Diagnostic notes",

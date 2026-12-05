@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { Button, Input, PageHeader, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useOnlineStatus, useT } from "@baiki/ui";
+import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useOnlineStatus, useT } from "@baiki/ui";
 import { SALE_STATUSES, type SaleStatus } from "@baiki/shared";
-import { OfflineNotice } from "../components/offline-notice";
-import { PendingSalesList } from "../components/sales/pending-sales-list";
-import { SaleDetailDrawer } from "../components/sales/sale-detail-drawer";
-import { SalesHistoryTable } from "../components/sales/sales-history-table";
-import { api } from "../lib/api";
-import { unwrap } from "../lib/api-error";
-import { useSession } from "../lib/session-context";
+import { OfflineNotice } from "../offline-notice";
+import { PendingSalesList } from "../sales/pending-sales-list";
+import { SaleDetailDrawer } from "../sales/sale-detail-drawer";
+import { SalesHistoryTable } from "../sales/sales-history-table";
+import { api } from "../../lib/api";
+import { unwrap } from "../../lib/api-error";
+import { useSession } from "../../lib/session-context";
 
 const PAGE_SIZE = 20;
 
-export function SalesPage() {
+export function SalesRecords() {
   const { t } = useT();
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
@@ -44,8 +44,7 @@ export function SalesPage() {
   const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
-      <PageHeader eyebrow={t("sales.eyebrow")} title={t("sales.title")} description={terminal.outlet.name} />
+    <div className="flex flex-col gap-4">
       {!online ? <OfflineNotice>{t("sales.offlineNote")}</OfflineNotice> : null}
       <PendingSalesList />
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">

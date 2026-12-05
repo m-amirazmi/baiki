@@ -2,6 +2,7 @@ import type { enReceipt } from "../en/receipt";
 
 export const msReceipt: Record<keyof typeof enReceipt, string> = {
   "receipt.pendingSync": "Menunggu segerak",
+  "receipt.copy": "Salinan - cetak semula",
   "receipt.ssm": "SSM {number}",
   "receipt.tel": "Tel {phone}",
   "receipt.thankYou": "Terima kasih",

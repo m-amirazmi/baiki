@@ -17,6 +17,8 @@ export interface ThermalReceipt80mmProps {
   data: ReceiptData;
   /** Shows the PENDING SYNC mark for outbox items the server has not confirmed yet. */
   pendingSync?: boolean;
+  /** Marks a reprint of an already issued receipt with a COPY banner. */
+  copy?: boolean;
   className?: string;
 }
 
@@ -30,6 +32,7 @@ export function ThermalReceipt80mm({
   createdAt,
   data,
   pendingSync = false,
+  copy = false,
   className,
 }: ThermalReceipt80mmProps) {
   const { t, locale } = useT();
@@ -51,6 +54,11 @@ export function ThermalReceipt80mm({
       {pendingSync ? (
         <p data-testid="pending-sync" className="my-2 border border-current py-1 text-center font-bold uppercase">
           {t("receipt.pendingSync")}
+        </p>
+      ) : null}
+      {copy ? (
+        <p data-testid="receipt-copy" className="my-2 border border-current py-1 text-center font-bold uppercase">
+          {t("receipt.copy")}
         </p>
       ) : null}
       <ReceiptRule />

@@ -2,8 +2,8 @@ import { Button, StatusChip, useT, type StatusTone } from "@baiki/ui";
 import { RotateCcwIcon } from "lucide-react";
 import type { OutboxEntry, OutboxStatus } from "../lib/db";
 import { errorKey } from "../lib/error-keys";
-import { processOutbox, restampStaff, retryEntry } from "../lib/outbox";
-import { isManuallyRetryable } from "../lib/outbox-policy";
+import { dropReworkLink, processOutbox, restampStaff, retryEntry } from "../lib/outbox";
+import { canDropReworkLink, isManuallyRetryable } from "../lib/outbox-policy";
 import { useSession } from "../lib/session-context";
 import { useStaffName } from "../lib/use-staff-name";
 
@@ -14,7 +14,10 @@ const TONES: Record<OutboxStatus, StatusTone> = {
   FAILED: "error",
 };
 
-/** QUEUED / SYNCING / SYNCED / FAILED, translated failure cause, retry, and "sync as me" for another cashier's rows. */
+/**
+ * QUEUED / SYNCING / SYNCED / FAILED, translated failure cause, retry, "submit as a new repair" for a refused
+ * warranty rework, and "sync as me" for another cashier's rows.
+ */
 export function OutboxStateChip({ entry }: { entry: OutboxEntry }) {
   const { t } = useT();
   const { staff } = useSession();
@@ -42,6 +45,17 @@ export function OutboxStateChip({ entry }: { entry: OutboxEntry }) {
         >
           <RotateCcwIcon />
           {t("common.retry")}
+        </Button>
+      ) : null}
+      {canDropReworkLink(entry) ? (
+        <Button
+          type="button"
+          variant="outline"
+          data-testid="submit-without-rework"
+          onClick={() => void dropReworkLink(entry.clientMutationId).then(() => processOutbox(staff.id))}
+        >
+          <RotateCcwIcon />
+          {t("outbox.submitWithoutRework")}
         </Button>
       ) : null}
       {canTakeOver ? (

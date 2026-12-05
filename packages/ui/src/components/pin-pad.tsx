@@ -94,17 +94,17 @@ export function PinPad({
       </p>
       <div className="grid grid-cols-3 gap-2">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
-          <Button key={digit} type="button" variant="outline" className={keyClass} disabled={inactive} onClick={() => press(digit)}>
+          <Button key={digit} data-slot="pin-key" type="button" variant="outline" className={keyClass} disabled={inactive} onClick={() => press(digit)}>
             {digit}
           </Button>
         ))}
-        <Button type="button" variant="secondary" className={cn(keyClass, "text-base uppercase")} onClick={clear}>
+        <Button data-slot="pin-key" type="button" variant="secondary" className={cn(keyClass, "text-base uppercase")} onClick={clear}>
           {t("pin.clear")}
         </Button>
-        <Button type="button" variant="outline" className={keyClass} disabled={inactive} onClick={() => press("0")}>
+        <Button data-slot="pin-key" type="button" variant="outline" className={keyClass} disabled={inactive} onClick={() => press("0")}>
           0
         </Button>
-        <Button type="button" variant="secondary" className={keyClass} aria-label={t("pin.backspace")} onClick={backspace}>
+        <Button data-slot="pin-key" type="button" variant="secondary" className={keyClass} aria-label={t("pin.backspace")} onClick={backspace}>
           <DeleteIcon className="size-6" />
         </Button>
       </div>

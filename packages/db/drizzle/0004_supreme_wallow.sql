@@ -1,0 +1,1 @@
+ALTER TABLE "repair_tickets" ALTER COLUMN "customer_signature" DROP NOT NULL;

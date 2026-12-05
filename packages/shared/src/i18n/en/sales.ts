@@ -1,5 +1,4 @@
 export const enSales = {
-  "nav.sales": "Sales history",
   "sales.eyebrow": "Counter system • Sales",
   "sales.title": "Sales history",
   "sales.searchLabel": "Search sales",
@@ -32,6 +31,7 @@ export const enSales = {
   "sales.lines": "Items",
   "outbox.waitingForStaff": "Waiting for {name} to unlock",
   "outbox.syncAsMe": "Sync as me",
+  "outbox.submitWithoutRework": "Submit as a new repair",
   "outbox.anotherCashier": "another cashier",
   "apiError.INSUFFICIENT_STOCK": "There is not enough stock for one of the items.",
   "apiError.UNIT_NOT_AVAILABLE": "A serialized unit is no longer available.",
@@ -52,5 +52,8 @@ export const enSales = {
   "apiError.MANAGER_PIN_REQUIRED": "A discount needs manager approval. Ring the sale up again while online.",
   "apiError.VALIDATION": "The server rejected this request.",
   "apiError.NETWORK": "The server could not be reached.",
+  "apiError.BRAND_NAME_TAKEN": "That brand already exists for this device type.",
+  "apiError.MODEL_NAME_TAKEN": "That model already exists for this brand.",
+  "apiError.REWORK_NOT_ELIGIBLE": "The original ticket is no longer under warranty.",
   "apiError.UNKNOWN": "Something went wrong.",
 } as const;

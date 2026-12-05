@@ -48,7 +48,7 @@ export function CatalogItemTable({ items, loading, onSelect }: CatalogItemTableP
                 <TableCell>
                   <Badge variant="outline">{t(`itemType.${item.itemType}`)}</Badge>
                 </TableCell>
-                <TableCell className="text-right font-mono">{formatSen(item.costPriceSen)}</TableCell>
+                <TableCell className="text-right font-mono">{item.costPriceSen === null ? "-" : formatSen(item.costPriceSen)}</TableCell>
                 <TableCell className="text-right font-mono">{formatSen(item.sellingPriceSen)}</TableCell>
                 <TableCell className="text-right font-mono">
                   {item.trackStock ? item.stock.reduce((sum, level) => sum + level.quantity, 0) : "-"}

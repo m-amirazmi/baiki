@@ -30,11 +30,6 @@ export function BindPage() {
           <BindStatusCards terminal={terminal} outlets={outlets.data ?? []} selectedOutletId={outletId} />
         </section>
         <section className="relative isolate flex flex-col justify-center">
-          <div
-            aria-hidden="true"
-            data-testid="bind-diagonal"
-            className="absolute -inset-6 -z-10 bg-sidebar-primary [clip-path:polygon(18%_0,100%_0,100%_100%,0_100%)] max-lg:hidden"
-          />
           {outlets.isPending ? (
             <Skeleton className="h-96 w-full" />
           ) : outlets.data ? (

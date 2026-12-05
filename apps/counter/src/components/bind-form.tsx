@@ -47,7 +47,7 @@ export function BindForm({ outlets, outletId, onOutletChange }: BindFormProps) {
   };
 
   return (
-    <form data-testid="bind-form" onSubmit={submit} className="afix-accent-bar flex flex-col gap-6 border bg-card p-6">
+    <form data-testid="bind-form" onSubmit={submit} className="flex flex-col gap-6 border bg-card p-6">
       <header className="flex flex-col gap-1">
         <h2 className="text-sm font-bold uppercase tracking-wider">{t("bind.ownerSignIn")}</h2>
         <p className="text-sm text-muted-foreground">{t("bind.ownerSignInHint")}</p>

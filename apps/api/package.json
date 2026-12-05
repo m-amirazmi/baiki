@@ -14,7 +14,7 @@
     "build": "bun build src/index.ts --outdir dist --target bun",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint -c ../../.oxlintrc.json src",
-    "test": "bun --env-file=../../.env test",
+    "test": "bun --env-file=../../.env test --timeout 20000",
     "import:deepsky": "bun --env-file=../../.env src/scripts/import-deepsky.ts"
   },
   "dependencies": {

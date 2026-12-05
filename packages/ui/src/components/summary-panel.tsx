@@ -22,20 +22,22 @@ export interface SummaryPanelProps {
 
 export function SummaryPanel({ title, rows, total, footer, children, className }: SummaryPanelProps) {
   return (
-    <aside className={cn("afix-accent-bar flex flex-col gap-4 border bg-card p-5", className)}>
+    <aside className={cn("flex flex-col gap-4 border bg-card p-5", className)}>
       <h2 className="text-sm font-bold uppercase tracking-wider">{title}</h2>
-      <dl className="flex flex-col">
-        {rows.map((row, index) => (
-          <div key={index}>
-            {index > 0 ? <Separator /> : null}
-            <div className="flex items-start justify-between gap-4 py-3">
-              <dt className="text-sm text-muted-foreground">{row.label}</dt>
-              <dd className={cn("text-right text-sm font-semibold", row.mono && "font-mono")}>{row.value}</dd>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <dl className="flex flex-col">
+          {rows.map((row, index) => (
+            <div key={index}>
+              {index > 0 ? <Separator /> : null}
+              <div className="flex items-start justify-between gap-4 py-3">
+                <dt className="text-sm text-muted-foreground">{row.label}</dt>
+                <dd className={cn("text-right text-sm font-semibold", row.mono && "font-mono")}>{row.value}</dd>
+              </div>
             </div>
-          </div>
-        ))}
-      </dl>
-      {children}
+          ))}
+        </dl>
+        {children}
+      </div>
       {total ? (
         <>
           <Separator />

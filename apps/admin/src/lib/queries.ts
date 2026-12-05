@@ -46,5 +46,8 @@ export const staffQuery = (query: StaffListQuery) =>
 export const taxonomyQuery = () =>
   queryOptions({ queryKey: ["taxonomy", "admin"], queryFn: () => unwrap(api.taxonomy.admin.categories.get()) });
 
+export const repairIssuesQuery = () =>
+  queryOptions({ queryKey: ["taxonomy", "issues"], queryFn: () => unwrap(api.taxonomy.admin.issues.get()) });
+
 export const invalidateInventory = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: ["inventory"] });

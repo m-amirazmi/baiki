@@ -1,0 +1,28 @@
+import type { enCounter } from "../en/counter";
+
+export const msCounter: Record<keyof typeof enCounter, string> = {
+  "search.trigger": "Cari",
+  "search.title": "Cari",
+  "search.description": "Cari pembaikan dan jualan mengikut telefon, IMEI, nombor tiket atau resit.",
+  "search.label": "Cari pembaikan dan jualan",
+  "search.placeholder": "Telefon, IMEI, tiket, resit",
+  "search.minChars": "Taip sekurang-kurangnya 3 aksara.",
+  "search.empty": "Tiada padanan untuk \"{query}\".",
+  "search.offline": "Carian memerlukan sambungan rangkaian.",
+  "search.repairs": "Pembaikan",
+  "search.sales": "Jualan",
+  "search.newRepair": "Pembaikan baharu",
+  "search.collectPay": "Ambil & bayar",
+  "search.latestOnly": "Menunjukkan {count} terkini. Buka rekod untuk lebih banyak.",
+  "repairQueue.view": "Paparan barisan",
+  "repairQueue.ready": "Sedia diambil",
+  "repairQueue.due": "Jumlah perlu dibayar",
+  "repairQueue.noReady": "Tiada pembaikan yang sedia diambil di cawangan ini.",
+  "records.eyebrow": "Sistem kaunter • Rekod",
+  "records.title": "Rekod",
+  "records.tabSales": "Jualan",
+  "records.allRepairs": "Semua pembaikan",
+  "records.tabRepairs": "Pembaikan",
+  "pos.ticketNotReady": "Tiket itu belum sedia diambil di cawangan ini.",
+  "pos.ticketAlreadyInCart": "Tiket itu sudah ada dalam troli.",
+};

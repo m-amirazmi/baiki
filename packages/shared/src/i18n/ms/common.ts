@@ -34,10 +34,12 @@ export const msCommon: Dict<typeof enCommon> = {
 };
 
 export const msNav: Dict<typeof enNav> = {
-  "nav.operations": "Operasi",
-  "nav.pos": "Daftar jualan POS",
-  "nav.intake": "Penerimaan baiki",
-  "nav.repairs": "Sejarah pembaikan",
+  "nav.sell": "Jual",
+  "nav.repair": "Baiki",
+  "nav.tradeIn": "Tukar beli",
+  "nav.records": "Rekod",
+  "nav.soon": "Akan datang",
+  "nav.modes": "Mod kaunter",
   "nav.menu": "Menu",
   "nav.collapse": "Kecilkan menu",
   "nav.expand": "Besarkan menu",
@@ -45,9 +47,11 @@ export const msNav: Dict<typeof enNav> = {
 };
 
 export const msShell: Dict<typeof enShell> = {
+  "shell.appName": "Baiki POS",
   "shell.lockCounter": "Kunci kaunter",
   "shell.staffMenu": "Menu staf",
   "shell.rebind": "Ikat semula terminal",
+  "shell.switchStaff": "Tukar staf",
   "shell.notSynced":
     "Kaunter ini belum disegerakkan dan pelayan tidak dapat dicapai. Sambung ke rangkaian sekali untuk memuatkan pengikatan cawangan.",
 };
@@ -63,6 +67,7 @@ export const msPin: Dict<typeof enPin> = {
   "pin.managerOffline": "Kelulusan pengurus memerlukan sambungan rangkaian.",
   "pin.lockedTitle": "Kaunter dikunci",
   "pin.enterPin": "Masukkan PIN 4 digit anda untuk memulakan syif.",
+  "pin.lockedBy": "Dikunci oleh {name}. Masukkan PIN anda untuk teruskan.",
   "pin.unlockOffline":
     "Buka kunci PIN memerlukan sambungan rangkaian. Sambung semula ke Wi-Fi kedai untuk membuka kunci kaunter ini.",
 };

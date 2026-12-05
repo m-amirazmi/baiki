@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
-import { canReplay, classifyReplayError, isManuallyRetryable, needsReprint } from "./outbox-policy";
+import { REWORK_NOT_ELIGIBLE, TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
+import { canDropReworkLink, canReplay, classifyReplayError, isManuallyRetryable, needsReprint } from "./outbox-policy";
 
 const err = (status: number, code = "X", network = false) => ({ status, code, network });
 const conflict = err(409, TRACKING_TOKEN_CONFLICT);
@@ -67,5 +67,19 @@ describe("canReplay", () => {
     expect(canReplay({ staffId: "a" }, "b")).toBe(false);
     expect(canReplay({ staffId: "a" }, null)).toBe(false);
     expect(canReplay({ staffId: null }, "b")).toBe(true);
+  });
+});
+
+describe("refused warranty rework", () => {
+  test("fails without a plain retry, but a failed intake may drop the link", () => {
+    expect(classifyReplayError({ kind: "REPAIR_INTAKE" }, err(409, REWORK_NOT_ELIGIBLE))).toBe("FAIL");
+    expect(isManuallyRetryable(REWORK_NOT_ELIGIBLE)).toBe(false);
+    expect(canDropReworkLink({ kind: "REPAIR_INTAKE", status: "FAILED", errorCode: REWORK_NOT_ELIGIBLE })).toBe(true);
+  });
+
+  test("not offered for other failures, other states or sales", () => {
+    expect(canDropReworkLink({ kind: "REPAIR_INTAKE", status: "FAILED", errorCode: "VALIDATION" })).toBe(false);
+    expect(canDropReworkLink({ kind: "REPAIR_INTAKE", status: "QUEUED", errorCode: REWORK_NOT_ELIGIBLE })).toBe(false);
+    expect(canDropReworkLink({ kind: "SALE", status: "FAILED", errorCode: REWORK_NOT_ELIGIBLE })).toBe(false);
   });
 });

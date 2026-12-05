@@ -1,5 +1,6 @@
 export const enReceipt = {
   "receipt.pendingSync": "Pending sync",
+  "receipt.copy": "Copy - reprinted",
   "receipt.ssm": "SSM {number}",
   "receipt.tel": "Tel {phone}",
   "receipt.thankYou": "Thank you",
