@@ -6,7 +6,8 @@ set -euo pipefail
 cd /opt/baiki
 : "${IMAGE_PREFIX:?}" "${IMAGE_TAG:?}" "${REGISTRY_USER:?}"
 
-read -r REGISTRY_TOKEN
+# `read` fails on input without a trailing newline, which set -e turns into a silent exit.
+REGISTRY_TOKEN="$(cat)"
 printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
 trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 
