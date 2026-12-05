@@ -1,4 +1,4 @@
-import { PRICE_CHANGED, TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
+import { PRICE_CHANGED, REWORK_NOT_ELIGIBLE, TRACKING_TOKEN_CONFLICT } from "@baiki/shared";
 import type { ApiRequestError } from "./api-error";
 import type { OutboxEntry } from "./db";
 
@@ -32,6 +32,14 @@ export function classifyReplayError(entry: PolicyEntry, error: PolicyError): Rep
 /** Whether a FAILED row may show a manual Retry. Unknown (legacy) codes stay retryable. */
 export function isManuallyRetryable(code: string | null): boolean {
   return code === null || code === TRACKING_TOKEN_CONFLICT || FIXABLE_CODES.has(code);
+}
+
+/**
+ * A rework the server refused (window lapsed while queued, ticket reopened) can go through as a normal repair:
+ * the counter offers to drop the link and resubmit. A plain retry would only fail again.
+ */
+export function canDropReworkLink(entry: { kind: OutboxEntry["kind"]; status: OutboxEntry["status"]; errorCode: string | null }): boolean {
+  return entry.kind === "REPAIR_INTAKE" && entry.status === "FAILED" && entry.errorCode === REWORK_NOT_ELIGIBLE;
 }
 
 /** Rows replay only as the staff member who rang them up (legacy rows with no staff replay as anyone). */

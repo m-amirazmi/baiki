@@ -1,5 +1,5 @@
-import { myPhoneSchema, type CategoryTree, type KnownDevice, type TranslationKey } from "@baiki/shared";
-import type { IntakePayload } from "./db";
+import { myPhoneSchema, type CategoryTree, type KnownDevice, type TicketRef, type TranslationKey } from "@baiki/shared";
+import type { IntakePayload, IntakeReceiptSnapshot } from "./db";
 
 export const INTAKE_STEPS = [
   { key: "customer", labelKey: "intake.step.customer" },
@@ -34,6 +34,8 @@ export interface IntakeDraft {
   techId: string | null;
   signature: string | null;
   accepted: boolean;
+  /** Warranty rework source, chosen from a known device inside its warranty window. */
+  reworkOf: TicketRef | null;
 }
 
 export const EMPTY_DRAFT: IntakeDraft = {
@@ -51,7 +53,25 @@ export const EMPTY_DRAFT: IntakeDraft = {
   techId: null,
   signature: null,
   accepted: false,
+  reworkOf: null,
 };
+
+/** Fields that identify the customer or device; changing one by hand drops a rework link chosen for the old one. */
+const REWORK_BOUND_FIELDS = ["phone", "categoryId", "brandId", "modelId"] as const;
+
+/** Applies a step's change. A rework link only survives while the customer and device it was chosen for stay. */
+export function applyDraftChange(draft: IntakeDraft, change: Partial<IntakeDraft>): IntakeDraft {
+  const next = { ...draft, ...change };
+  if ("reworkOf" in change || draft.reworkOf === null) return next;
+  const moved = REWORK_BOUND_FIELDS.some((field) => field in change && change[field] !== draft[field]);
+  return moved ? { ...next, reworkOf: null } : next;
+}
+
+/** Draft change for the counter's answer to "warranty rework or new repair?" on a device under warranty. */
+export function reworkChoicePatch(device: KnownDevice, rework: boolean): Partial<IntakeDraft> {
+  if (!rework || !device.rework) return { reworkOf: null };
+  return { reworkOf: { id: device.rework.ticketId, ticketNumber: device.rework.ticketNumber }, estimatedCostSen: 0 };
+}
 
 export const isValidPhone = (phone: string): boolean => myPhoneSchema.safeParse(phone).success;
 
@@ -145,6 +165,7 @@ export function buildIntakePayload(
     brandId: draft.brandId,
     modelId: draft.modelId,
     assignedTechId: draft.techId,
+    reworkOfTicketId: draft.reworkOf?.id ?? null,
     deviceLabel: deviceLabel(tree, draft),
     imeiOrSerial: imei === "" ? null : imei,
     passcode: passcode === "" ? null : passcode,
@@ -154,5 +175,33 @@ export function buildIntakePayload(
     depositPaidSen: draft.depositPaidSen,
     customerSignature: draft.signature,
     signedAt: new Date().toISOString(),
+  };
+}
+
+/** What the offline receipt prints, frozen at submit time from the payload that was queued. */
+export function intakeReceiptSnapshot(
+  payload: IntakePayload,
+  draft: IntakeDraft,
+  context: {
+    tree: CategoryTree[];
+    outletName: string;
+    tncSnapshot: string;
+    tech: { name: string; phone: string | null } | null;
+  },
+): IntakeReceiptSnapshot {
+  return {
+    outletName: context.outletName,
+    customerName: payload.customer.name,
+    customerPhone: payload.customer.phone,
+    deviceLabel: payload.deviceLabel,
+    imeiOrSerial: payload.imeiOrSerial ?? null,
+    reportedIssue: payload.reportedIssue,
+    issueNames: issueNames(context.tree, draft),
+    estimatedCostSen: payload.estimatedCostSen,
+    depositPaidSen: payload.depositPaidSen,
+    tncSnapshot: context.tncSnapshot,
+    techName: context.tech?.name ?? null,
+    techPhone: context.tech?.phone ?? null,
+    reworkOfTicketNumber: draft.reworkOf?.ticketNumber ?? null,
   };
 }

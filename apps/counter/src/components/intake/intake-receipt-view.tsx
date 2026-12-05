@@ -12,7 +12,6 @@ interface IntakeReceiptViewProps {
   clientMutationId: string;
   shop: ReceiptShopInfo;
   onNewIntake: () => void;
-  /** Repair section tabs, shown at the right of the header. */
 }
 
 /** Prints from the local outbox row, so it works offline. Server numbers/tokens appear once synced. */
@@ -96,6 +95,7 @@ export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: Intak
             trackingUrl,
             tncSnapshot: receipt.tncSnapshot,
             signatureDataUrl: entry.payload.customerSignature,
+            reworkOfTicketNumber: receipt.reworkOfTicketNumber ?? null,
           }}
         />
       </div>

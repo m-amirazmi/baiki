@@ -4,18 +4,22 @@ import { formatIssueSummary, formatSen, generateRepairToken, type KnownDevice } 
 import { IntakeReceiptView } from "../components/intake/intake-receipt-view";
 import { IntakeStepBody } from "../components/intake/intake-step-body";
 import { IntakeSummaryPanel } from "../components/intake/intake-summary-panel";
+import { ReworkChoiceDialog } from "../components/intake/rework-choice-dialog";
 import { StepSkeleton } from "../components/intake/step-skeleton";
 import { TermsDialog } from "../components/intake/terms-dialog";
 import { OfflineNotice } from "../components/offline-notice";
 import {
+  applyDraftChange,
   buildIntakePayload,
   deviceLabel as labelFor,
   EMPTY_DRAFT,
   INTAKE_STEPS,
   TERMS_STEP,
+  intakeReceiptSnapshot,
   isStepComplete,
   issueNames,
   knownDevicePatch,
+  reworkChoicePatch,
   stepIndex,
   type IntakeDraft,
 } from "../lib/intake-draft";
@@ -40,12 +44,14 @@ export function IntakePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
+  // A known device still under warranty waits here until staff choose rework or a new repair.
+  const [reworkDevice, setReworkDevice] = useState<KnownDevice | null>(null);
   // One id per intake draft: replays of this ticket are idempotent server-side.
   const mutationId = useRef(uuidv7());
   // Generated here so the receipt QR is final even when printed offline.
   const trackingToken = useRef(generateRepairToken());
 
-  const patch = useCallback((change: Partial<IntakeDraft>) => setDraft((current) => ({ ...current, ...change })), []);
+  const patch = useCallback((change: Partial<IntakeDraft>) => setDraft((current) => applyDraftChange(current, change)), []);
   const tree = useMemo(() => taxonomy.data ?? [], [taxonomy.data]);
   const techs = useMemo(() => technicians.data ?? [], [technicians.data]);
   const tech = techs.find((item) => item.id === draft.techId) ?? null;
@@ -60,6 +66,7 @@ export function IntakePage() {
     setSubmittedId(null);
     setSubmitError(null);
     setTermsOpen(false);
+    setReworkDevice(null);
     mutationId.current = uuidv7();
     trackingToken.current = generateRepairToken();
   };
@@ -70,20 +77,13 @@ export function IntakePage() {
     setSaving(true);
     setSubmitError(null);
     try {
-      await enqueueIntake(payload, {
+      const receipt = intakeReceiptSnapshot(payload, draft, {
+        tree,
         outletName: terminal.outlet.name,
-        customerName: payload.customer.name,
-        customerPhone: payload.customer.phone,
-        deviceLabel: payload.deviceLabel,
-        imeiOrSerial: payload.imeiOrSerial ?? null,
-        reportedIssue: payload.reportedIssue,
-        issueNames: issueNames(tree, draft),
-        estimatedCostSen: payload.estimatedCostSen,
-        depositPaidSen: payload.depositPaidSen,
         tncSnapshot: shop.data.tncContent,
-        techName: tech?.name ?? null,
-        techPhone: tech?.phone ?? null,
-      }, staff.id);
+        tech,
+      });
+      await enqueueIntake(payload, receipt, staff.id);
       setSubmittedId(payload.clientMutationId);
       if (navigator.onLine) void processOutbox(staff.id);
     } catch (cause) {
@@ -100,11 +100,14 @@ export function IntakePage() {
   }
 
   // A known device fills the pickers it can and jumps past them (to Issues when the model still exists).
-  const pickKnown = (device: KnownDevice) => {
+  // One under warranty first asks whether this is a rework of its last repair.
+  const applyKnown = (device: KnownDevice, rework: boolean) => {
     const picked = knownDevicePatch(tree, draft, device);
-    patch(picked.patch);
+    patch({ ...picked.patch, ...reworkChoicePatch(device, rework) });
+    setReworkDevice(null);
     setStep(stepIndex(picked.next));
   };
+  const pickKnown = (device: KnownDevice) => (device.rework ? setReworkDevice(device) : applyKnown(device, false));
 
   // Leaving the issues step asks the customer to accept the T&C (and sign) before technician assignment.
   const next = () => {
@@ -113,6 +116,7 @@ export function IntakePage() {
   };
 
   const rows = [
+    ...(draft.reworkOf ? [{ label: t("intake.rework"), value: draft.reworkOf.ticketNumber, mono: true }] : []),
     { label: t("common.customer"), value: draft.customerName.trim() || "-" },
     { label: t("common.device"), value: label || "-" },
     { label: t("common.issue"), value: formatIssueSummary(issueNames(tree, draft), draft.reportedIssue) || "-" },
@@ -168,6 +172,7 @@ export function IntakePage() {
         nextLabel={last ? t("intake.createTicket") : undefined}
         nextDisabled={last ? saving || !shop.data : !isStepComplete(stepKey, draft)}
       />
+      <ReworkChoiceDialog device={reworkDevice} onChoose={applyKnown} onCancel={() => setReworkDevice(null)} />
       {termsOpen ? (
         <TermsDialog
           open

@@ -16,6 +16,10 @@ Known gaps after the initial build (phases 0A to 5D, history in git). Remove an 
 - Admin item pickers load an unpaged item list; the counter catalog is capped at 10k items.
 - Tracker is online-only.
 - Intake tile stats (`GET /counter/repair-stats`) are not cached in Dexie, so the tiles show only counts offline. The public tracker page does not list a ticket's predefined issues.
+- Admin has no repair list or detail screen, so warranty reworks ("Rework of R-…") are visible only in the counter
+  (list badge, drawer, receipt) and the tracker.
+- A warranty rework resubmitted as a new repair after `REWORK_NOT_ELIGIBLE` keeps the RM 0 estimate it was queued
+  with; the counter has no way to edit it from the outbox.
 - Deactivating a repair issue is the only way to retire it; there is no delete (tickets keep their frozen name either way).
 
 ## i18n

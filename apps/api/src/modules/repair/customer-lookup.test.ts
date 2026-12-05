@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@baiki/db";
 import { catalogItems, customers, repairStatusLogs, saleItems, sales, serializedUnits, shopSettings } from "@baiki/db/schema";
-import { REWORK_NOT_ELIGIBLE, type CustomerLookupResult, type RepairDetail, type RepairsPage } from "@baiki/shared";
-import { json, outletIdByCode, userIdByEmail, type Jar } from "../../test/helpers";
+import { REWORK_NOT_ELIGIBLE, type CustomerLookupResult, type PublicRepair, type RepairDetail, type RepairsPage } from "@baiki/shared";
+import { json, outletIdByCode, req, userIdByEmail, type Jar } from "../../test/helpers";
 import { cleanupRepairs, counterCall, counterJar, forceStatus, makeTicket, RUN } from "./repair-test-utils";
 import { lookupCustomer } from "./service";
 
@@ -204,6 +204,8 @@ describe("warranty rework", () => {
     expect(detail.reworkOf?.ticketNumber).toBe(source.ticketNumber);
     const list = await json<RepairsPage>(await counterCall(counter, "GET", `/repairs?search=${ok.ticketNumber}`));
     expect(list.items.find((i) => i.id === ok.id)?.reworkOf?.id).toBe(source.id);
+    const tracked = await json<PublicRepair>(await req("GET", `/api/public/repairs/${ok.trackingToken}`));
+    expect(tracked.reworkOfTicketNumber).toBe(source.ticketNumber);
   });
 
   test("rejects another customer's ticket or one that is not COMPLETED", async () => {

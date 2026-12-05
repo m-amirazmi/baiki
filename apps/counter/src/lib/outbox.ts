@@ -102,6 +102,18 @@ export async function retryEntry(clientMutationId: string): Promise<void> {
   await counterDb.outbox.update(clientMutationId, { status: "QUEUED", error: null, errorCode: null });
 }
 
+/** Requeues a refused warranty rework as a normal repair: no source link in the payload or on the receipt. */
+export async function dropReworkLink(clientMutationId: string): Promise<void> {
+  await counterDb.outbox.where("clientMutationId").equals(clientMutationId).modify((entry) => {
+    if (entry.kind !== "REPAIR_INTAKE") return;
+    entry.payload.reworkOfTicketId = null;
+    entry.receipt.reworkOfTicketNumber = null;
+    entry.status = "QUEUED";
+    entry.error = null;
+    entry.errorCode = null;
+  });
+}
+
 /** Owner/manager takes over rows queued by another cashier. */
 export async function restampStaff(clientMutationId: string, staffId: string): Promise<void> {
   await counterDb.outbox.update(clientMutationId, { staffId });

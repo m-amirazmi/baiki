@@ -9,6 +9,7 @@ export const enTrack = {
   "track.invalidBody": "This link is not valid. Please scan the QR code on your receipt again.",
   "track.errorBody": "We could not load your repair. Check your connection and try again.",
   "track.outlet": "Branch",
+  "track.reworkOf": "Warranty rework of {ticket}",
   "track.lastChecked": "Last checked {time}",
   "track.estimated": "Estimated cost",
   "track.finalTotal": "Final total",

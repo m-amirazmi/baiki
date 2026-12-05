@@ -121,6 +121,8 @@ export const publicRepairSchema = z.object({
   createdAt: z.iso.datetime(),
   deviceLabel: z.string(),
   status: repairStatusSchema,
+  /** Ticket number of the repair this one reworks under warranty (the customer's own earlier receipt). */
+  reworkOfTicketNumber: z.string().nullable(),
   diagnosticNotes: z.string().nullable(),
   estimatedCostSen: senSchema,
   finalTotalSen: senSchema,

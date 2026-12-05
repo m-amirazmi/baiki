@@ -33,6 +33,7 @@ export const msSales: Record<keyof typeof enSales, string> = {
   "sales.lines": "Item",
   "outbox.waitingForStaff": "Menunggu {name} membuka kunci",
   "outbox.syncAsMe": "Segerakkan sebagai saya",
+  "outbox.submitWithoutRework": "Hantar sebagai pembaikan baharu",
   "outbox.anotherCashier": "juruwang lain",
   "apiError.INSUFFICIENT_STOCK": "Stok tidak mencukupi untuk salah satu item.",
   "apiError.UNIT_NOT_AVAILABLE": "Unit bersiri tidak lagi tersedia.",
@@ -55,5 +56,6 @@ export const msSales: Record<keyof typeof enSales, string> = {
   "apiError.NETWORK": "Pelayan tidak dapat dihubungi.",
   "apiError.BRAND_NAME_TAKEN": "Jenama itu sudah wujud untuk jenis peranti ini.",
   "apiError.MODEL_NAME_TAKEN": "Model itu sudah wujud untuk jenama ini.",
+  "apiError.REWORK_NOT_ELIGIBLE": "Tiket asal sudah tiada dalam waranti.",
   "apiError.UNKNOWN": "Sesuatu telah berlaku.",
 };

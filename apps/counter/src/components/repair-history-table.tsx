@@ -1,4 +1,5 @@
 import {
+  Badge,
   EmptyState,
   Skeleton,
   StatusBadge,
@@ -46,7 +47,14 @@ export function RepairHistoryTable({ items, loading, onSelect, emptyText }: Repa
               onClick={() => onSelect(item)}
               onKeyDown={(event) => (event.key === "Enter" ? onSelect(item) : undefined)}
             >
-              <TableCell className="font-mono font-semibold">{item.ticketNumber}</TableCell>
+              <TableCell className="font-mono font-semibold">
+                {item.ticketNumber}
+                {item.reworkOf ? (
+                  <Badge variant="outline" className="mt-1 block">
+                    {t("intake.rework")}
+                  </Badge>
+                ) : null}
+              </TableCell>
               <TableCell>
                 {item.customerName}
                 <span className="block font-mono text-xs text-muted-foreground">+{item.customerPhone}</span>

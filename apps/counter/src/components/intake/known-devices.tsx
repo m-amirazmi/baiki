@@ -1,6 +1,6 @@
-import { SelectableTile, useT } from "@baiki/ui";
+import { Badge, SelectableTile, useT } from "@baiki/ui";
 import type { KnownDevice } from "@baiki/shared";
-import { ShoppingBagIcon, SmartphoneIcon } from "lucide-react";
+import { ShieldCheckIcon, ShoppingBagIcon, SmartphoneIcon } from "lucide-react";
 import { formatDate } from "../../lib/format";
 import { isKnownDeviceSelected, type IntakeDraft } from "../../lib/intake-draft";
 
@@ -13,13 +13,24 @@ interface KnownDevicesProps {
 /** Devices the shop has already seen for this customer (repairs and serialized purchases), newest first. */
 export function KnownDevices({ devices, draft, onPick }: KnownDevicesProps) {
   const { t, locale } = useT();
-  const meta = (device: KnownDevice): string | null => {
+  const history = (device: KnownDevice): string | null => {
     if (device.source === "PURCHASE" && device.purchasedAt) {
       return t("intake.boughtHere", { date: formatDate(device.purchasedAt, locale) });
     }
     if (device.lastTicket) return t("intake.lastRepair", { date: formatDate(device.lastTicket.createdAt, locale) });
     return null;
   };
+  const meta = (device: KnownDevice) => (
+    <>
+      {history(device) ? <span>{history(device)}</span> : null}
+      {device.rework ? (
+        <Badge data-testid="known-device-warranty" className="max-w-full whitespace-normal text-left">
+          <ShieldCheckIcon />
+          {t("intake.underWarranty", { date: formatDate(device.rework.expiresAt, locale) })}
+        </Badge>
+      ) : null}
+    </>
+  );
 
   return (
     <section className="flex flex-col gap-3">

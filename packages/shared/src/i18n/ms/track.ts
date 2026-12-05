@@ -12,6 +12,7 @@ export const msTrack: Record<keyof typeof enTrack, string> = {
   "track.invalidBody": "Pautan ini tidak sah. Sila imbas semula kod QR pada resit anda.",
   "track.errorBody": "Kami tidak dapat memuatkan pembaikan anda. Semak sambungan anda dan cuba lagi.",
   "track.outlet": "Cawangan",
+  "track.reworkOf": "Kerja semula waranti {ticket}",
   "track.lastChecked": "Kali terakhir disemak {time}",
   "track.estimated": "Anggaran kos",
   "track.finalTotal": "Jumlah akhir",

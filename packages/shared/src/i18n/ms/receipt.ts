@@ -15,6 +15,7 @@ export const msReceipt: Record<keyof typeof enReceipt, string> = {
   "receipt.issue": "Masalah: {issue}",
   "receipt.estimate": "Anggaran",
   "receipt.deposit": "Deposit",
+  "receipt.reworkOf": "Kerja semula waranti",
   "receipt.scanToTrack": "Imbas untuk menjejak pembaikan anda",
   "receipt.signature": "Tandatangan pelanggan",
   "receipt.salesReceipt": "Resit jualan",

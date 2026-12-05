@@ -185,6 +185,16 @@ tracker (badge only).
 
 **Gate:** as WS2, plus `bun run test:e2e:admin`. Commit `feat(repair): …`.
 
+**Done (2026-12-05). Notes:**
+
+- The draft holds `reworkOf: { id, ticketNumber } | null` (the number is for display). `applyDraftChange` drops it
+  when the phone, category, brand or model changes by hand; IMEI and estimate edits keep it.
+- The outbox snapshot gains an optional `receipt.reworkOfTicketNumber` (unindexed, no Dexie bump). A `409
+  REWORK_NOT_ELIGIBLE` replay fails without plain Retry; the outbox chip offers "Submit as a new repair", which
+  clears the link from payload and receipt and requeues. The estimate stays at whatever was queued (RM 0 by default).
+- The public tracker payload gains `reworkOfTicketNumber` (the customer's own earlier ticket number) for the badge.
+- Admin has no repair list or detail screen yet, so step 3's admin part is deferred (see `docs/backlog.md`).
+
 ## WS4: phone search starts an intake
 
 **Depends on:** WS1 only (can run beside WS2; touches only top-bar and routing).
@@ -211,5 +221,5 @@ Each WS ends by ticking its box here and noting anything it deferred in `docs/ba
 
 - [x] WS1 database, shared contract, API
 - [x] WS2 counter intake, customer first
-- [ ] WS3 warranty rework flow
+- [x] WS3 warranty rework flow
 - [ ] WS4 phone search starts an intake

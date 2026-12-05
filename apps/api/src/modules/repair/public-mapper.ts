@@ -5,6 +5,7 @@ export interface PublicParts {
   t: typeof repairTickets.$inferSelect;
   outletName: string;
   outletPhone: string | null;
+  reworkOfTicketNumber: string | null;
   shop: { shopName: string; phone: string | null; email: string | null } | null;
   items: (typeof repairTicketItems.$inferSelect)[];
   attachments: (typeof repairAttachments.$inferSelect)[];
@@ -21,6 +22,7 @@ export function toPublic(p: PublicParts): PublicRepair {
     createdAt: p.t.createdAt.toISOString(),
     deviceLabel: p.t.deviceLabel,
     status: p.t.status,
+    reworkOfTicketNumber: p.reworkOfTicketNumber,
     diagnosticNotes: p.t.diagnosticNotes,
     estimatedCostSen: p.t.estimatedCostSen,
     finalTotalSen: p.t.finalTotalSen,

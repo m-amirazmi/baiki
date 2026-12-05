@@ -42,6 +42,8 @@ export interface IntakeReceiptSnapshot {
   tncSnapshot: string;
   techName: string | null;
   techPhone: string | null;
+  /** Warranty rework source ticket number; absent on snapshots saved before rework existed. */
+  reworkOfTicketNumber?: string | null;
 }
 
 interface OutboxBase {

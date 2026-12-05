@@ -26,6 +26,8 @@ export interface RepairIntakeReceiptData {
   /** Frozen shop_settings.tncContent. */
   tncSnapshot: string;
   signatureDataUrl?: string | null;
+  /** Ticket number this repair reworks under warranty. */
+  reworkOfTicketNumber?: string | null;
 }
 
 export interface SaleReceiptLine {

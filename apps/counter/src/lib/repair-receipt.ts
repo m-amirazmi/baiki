@@ -18,5 +18,6 @@ export function repairDetailToReceipt(detail: RepairDetail): RepairIntakeReceipt
     trackingUrl: trackerUrl("r", detail.trackingToken),
     tncSnapshot: detail.tncSnapshot,
     signatureDataUrl: detail.customerSignature,
+    reworkOfTicketNumber: detail.reworkOf?.ticketNumber ?? null,
   };
 }

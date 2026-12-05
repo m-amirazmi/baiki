@@ -1,5 +1,6 @@
 import { formatIssueSummary, formatSen } from "@baiki/shared";
-import { useT } from "@baiki/ui";
+import { Badge, useT } from "@baiki/ui";
+import { ShieldCheckIcon } from "lucide-react";
 import { SignatureThumb } from "./signature-thumb";
 import type { IntakeDraft } from "../../lib/intake-draft";
 
@@ -27,6 +28,12 @@ export function SummaryStep({ draft, deviceLabel, issueNames, techName }: Summar
       <p className="text-sm text-muted-foreground">
         {t("intake.summaryNote")}
       </p>
+      {draft.reworkOf ? (
+        <Badge data-testid="summary-rework-of">
+          <ShieldCheckIcon />
+          {t("intake.reworkOf", { ticket: draft.reworkOf.ticketNumber })}
+        </Badge>
+      ) : null}
       <dl className="grid gap-px border bg-border md:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1 bg-card p-4 md:last:odd:col-span-2">

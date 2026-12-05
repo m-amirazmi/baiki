@@ -1,14 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import type { CategoryTree, KnownDevice } from "@baiki/shared";
 import {
+  applyDraftChange,
   buildIntakePayload,
   EMPTY_DRAFT,
   INTAKE_STEPS,
   isKnownDeviceSelected,
   isStepComplete,
   issueNames,
+  intakeReceiptSnapshot,
   knownDevicePatch,
+  reworkChoicePatch,
   TERMS_STEP,
+  type IntakeDraft,
 } from "./intake-draft";
 
 const tree: CategoryTree[] = [
@@ -124,5 +128,63 @@ describe("known device pick", () => {
     expect(isKnownDeviceSelected({ ...EMPTY_DRAFT, imei: "356938035643825" }, known({}))).toBe(true);
     expect(isKnownDeviceSelected({ ...EMPTY_DRAFT, modelId: "m1" }, known({}))).toBe(false);
     expect(isKnownDeviceSelected({ ...EMPTY_DRAFT, modelId: "m1" }, known({ imeiOrSerial: null }))).toBe(true);
+  });
+});
+
+describe("warranty rework", () => {
+  const underWarranty = known({
+    rework: {
+      ticketId: "0193f1a0-0000-7000-8000-000000000042",
+      ticketNumber: "R-2611-0042",
+      completedAt: "2026-11-25T00:00:00.000Z",
+      expiresAt: "2026-12-25T00:00:00.000Z",
+    },
+  });
+  const linked: IntakeDraft = {
+    ...EMPTY_DRAFT,
+    phone: "0137770101",
+    categoryId: "c1",
+    brandId: "b1",
+    modelId: "m1",
+    estimatedCostSen: 15000,
+    reworkOf: { id: "0193f1a0-0000-7000-8000-000000000042", ticketNumber: "R-2611-0042" },
+  };
+
+  test("choosing rework links the ticket and prefills the estimate to 0", () => {
+    expect(reworkChoicePatch(underWarranty, true)).toEqual({
+      reworkOf: { id: "0193f1a0-0000-7000-8000-000000000042", ticketNumber: "R-2611-0042" },
+      estimatedCostSen: 0,
+    });
+  });
+
+  test("a new repair, or a device with no warranty, clears the link and keeps the estimate", () => {
+    expect(reworkChoicePatch(underWarranty, false)).toEqual({ reworkOf: null });
+    expect(reworkChoicePatch(known({}), true)).toEqual({ reworkOf: null });
+  });
+
+  test("the estimate stays editable after choosing rework", () => {
+    expect(applyDraftChange(linked, { estimatedCostSen: 5000 })).toMatchObject({ estimatedCostSen: 5000, reworkOf: linked.reworkOf });
+  });
+
+  test("changing the phone or the device by hand drops the link", () => {
+    expect(applyDraftChange(linked, { phone: "0123456789" }).reworkOf).toBeNull();
+    expect(applyDraftChange(linked, { categoryId: "c2", brandId: null, modelId: null }).reworkOf).toBeNull();
+    expect(applyDraftChange(linked, { modelId: "m2" }).reworkOf).toBeNull();
+  });
+
+  test("re-sending the same device or editing other fields keeps the link", () => {
+    expect(applyDraftChange(linked, { categoryId: "c1", brandId: "b1", modelId: "m1" }).reworkOf).toEqual(linked.reworkOf);
+    expect(applyDraftChange(linked, { imei: "123", passcode: "0000" }).reworkOf).toEqual(linked.reworkOf);
+  });
+
+  test("the payload and the receipt carry the link", () => {
+    const draft = { ...linked, customerName: "Zarina", issueIds: ["i1"], accepted: true };
+    const payload = buildIntakePayload(draft, tree, "mut", "tok");
+    expect(payload?.reworkOfTicketId).toBe("0193f1a0-0000-7000-8000-000000000042");
+    expect(buildIntakePayload({ ...draft, reworkOf: null }, tree, "mut", "tok")?.reworkOfTicketId).toBeNull();
+    if (!payload) throw new Error("payload expected");
+    const receipt = intakeReceiptSnapshot(payload, draft, { tree, outletName: "KT", tncSnapshot: "T&C", tech: null });
+    expect(receipt.reworkOfTicketNumber).toBe("R-2611-0042");
+    expect(receipt.issueNames).toEqual(["Screen crack"]);
   });
 });

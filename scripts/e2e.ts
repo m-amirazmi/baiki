@@ -76,6 +76,11 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.getByRole("radio", { name: /Apple/ }).click();
   await pickModel(page, device);
   await next(page);
+  await finishIntakeFromIssues(page);
+}
+
+/** From the Issues step: pick an issue, sign and accept the T&C, assign the KT technician, review, create. */
+async function finishIntakeFromIssues(page: Page, beforeCreate?: () => Promise<void>) {
   await page.getByRole("checkbox", { name: "Screen crack" }).click();
   await expect(page.getByRole("checkbox", { name: "Screen crack" })).toHaveAttribute("aria-checked", "true");
   await page.getByLabel(trRx("intake.issueDetailOptional")).fill(`E2E-${RUN} cracked screen`);
@@ -101,6 +106,7 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.getByRole("radio", { name: /KT Technician/ }).click();
   await next(page);
   await expect(page.getByText(`Screen crack — E2E-${RUN} cracked screen`).first()).toBeVisible();
+  await beforeCreate?.();
   await page.getByRole("button", { name: trRx("intake.createTicket") }).click();
   await expect(page.getByRole("heading", { name: tr("intake.ticketCreated") })).toBeVisible();
 }
@@ -309,6 +315,26 @@ async function main() {
       const bought = page.getByTestId("known-device").filter({ hasText: "3825" });
       await expect(bought).toContainText(tr("intake.boughtHere", { date: "" }).replace(/\s*·\s*$/, ""));
       await page.screenshot({ path: join(OUT, "intake-known-devices.png") });
+    });
+    await step("warranty rework: choose rework on the device under warranty, receipt shows the link", page, async () => {
+      // Seed: the bought iPhone 13 was repaired on R-2611-0901, completed inside the warranty window.
+      const device = page.getByTestId("known-device").filter({ hasText: "3825" });
+      await expect(device.getByTestId("known-device-warranty")).toBeVisible();
+      await device.click();
+      const choice = page.getByRole("dialog");
+      await expect(choice).toContainText("R-2611-0901");
+      await audit(page, "rework choice");
+      await page.screenshot({ path: join(OUT, "intake-rework-choice.png") });
+      await choice.getByTestId("rework-choice-rework").click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByLabel(trRx("intake.issueDetailOptional"))).toBeVisible();
+      await finishIntakeFromIssues(page, async () => {
+        await expect(page.getByTestId("summary-rework-of")).toContainText("R-2611-0901");
+      });
+      await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 20_000 });
+      const receipt = page.locator('[data-print="receipt-80mm"]');
+      await expect(receipt.getByTestId("receipt-rework-of")).toContainText("R-2611-0901");
+      await receipt.screenshot({ path: join(OUT, "receipt-rework.png") });
       await openRepairList(page);
     });
     await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {

@@ -10,6 +10,11 @@ export function RepairIntakeBody({ data }: { data: RepairIntakeReceiptData }) {
     <>
       <p className="text-center font-bold uppercase">{t("receipt.repairIntake")}</p>
       <ReceiptRow label={t("receipt.ticket")} value={data.ticketNumber} bold />
+      {data.reworkOfTicketNumber ? (
+        <div data-testid="receipt-rework-of">
+          <ReceiptRow label={t("receipt.reworkOf")} value={data.reworkOfTicketNumber} />
+        </div>
+      ) : null}
       <ReceiptRule />
       <ReceiptRow label={t("receipt.customer")} value={data.customerName} />
       <ReceiptRow label={t("receipt.phone")} value={data.customerPhone} />
