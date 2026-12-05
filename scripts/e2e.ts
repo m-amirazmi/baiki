@@ -9,7 +9,8 @@
  * Selectors resolve visible text through the shared dictionary (scripts/lib/browser.ts `tr`/`trRx`), so the same flow runs in either locale.
  *
  * Flow: bind -> PIN 3333 -> 6-step intake -> 80mm receipt (pdf + screenshot + QR) -> history -> detail drawer
- * -> wa.me handoff -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> PWA checks -> visual check.
+ * -> wa.me handoff -> offline intake (QUEUED, PENDING SYNC) -> reconnect (SYNCED) -> POS (scan, mixed cart, discount PIN,
+ * void, offline checkout replay) -> PWA checks -> visual check.
  * Creates tickets named E2E-<run>; they stay in the DB.
  */
 import { chromium, expect, type Page } from "@playwright/test";
@@ -33,7 +34,7 @@ async function step<T>(name: string, page: Page | null, fn: () => Promise<T>): P
     console.log(`  PASS ${name}`);
     return value;
   } catch (error) {
-    console.log(`  FAIL ${name}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
+    console.log(`  FAIL ${name}: ${error instanceof Error ? error.message.split("\n").slice(0, 6).join(" | ") : String(error)}`);
     failures.push(name);
     if (page) await page.screenshot({ path: join(OUT, `fail-${name.replaceAll(/\W+/g, "-")}.png`) }).catch(() => undefined);
     throw error;
@@ -49,7 +50,7 @@ async function audit(page: Page, where: string) {
 const next = (page: Page) => page.getByRole("button", { name: trRx("common.continue") }).click();
 const outboxState = (page: Page, state: "QUEUED" | "SYNCING" | "SYNCED" | "FAILED") =>
   page.locator(`[data-testid="outbox-state"][data-state="${state}"]`);
-const navLink = (page: Page, key: "nav.intake" | "nav.repairs") => page.getByRole("link", { name: trRx(key) }).first();
+const navLink = (page: Page, key: "nav.intake" | "nav.repairs" | "nav.pos" | "nav.sales") => page.getByRole("link", { name: trRx(key) }).first();
 
 async function fillIntake(page: Page, phone: string, name: string, device: string) {
   await page.getByRole("radio", { name: /Smartphones/ }).click();
@@ -89,6 +90,36 @@ async function apiGet<T>(page: Page, path: string): Promise<T> {
     return res.json();
   }, [`${API}${path}`]) as Promise<T>;
 }
+
+async function apiSend<T>(page: Page, method: "POST" | "PATCH", path: string, body: unknown): Promise<T> {
+  return page.evaluate(async ([url, verb, payload]) => {
+    const res = await fetch(url as string, {
+      method: verb as string,
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: payload as string,
+    });
+    if (!res.ok) throw new Error(`${verb} ${url} -> ${res.status}`);
+    return res.json();
+  }, [`${API}${path}`, method, JSON.stringify(body)]) as Promise<T>;
+}
+
+interface StockItem {
+  id: string;
+  stock: { outletCode: string; quantity: number }[];
+}
+const GLASS_BARCODE = "8800000000021";
+const glassStock = async (page: Page): Promise<number> => {
+  const [item] = await apiGet<StockItem[]>(page, `/api/inventory/items?barcode=${GLASS_BARCODE}`);
+  return item?.stock.find((s) => s.outletCode === "KT-HQ")?.quantity ?? Number.NaN;
+};
+const scanGlass = async (page: Page) => {
+  await page.keyboard.type(GLASS_BARCODE, { delay: 5 });
+  await page.keyboard.press("Enter");
+};
+const cartLines = (page: Page) => page.getByTestId("cart-line");
+const receiptNumber = async (page: Page, pattern: RegExp): Promise<string> =>
+  pattern.exec(await page.locator('[data-print="receipt-80mm"]').innerText())?.[0] ?? "";
 
 async function checkPwa(page: Page) {
   const manifestHref = await page.locator('link[rel="manifest"]').first().getAttribute("href", { timeout: 2000 }).catch(() => null);
@@ -265,6 +296,99 @@ async function main() {
       } finally {
         await trackerContext.close();
       }
+    });
+    let readyId = "";
+    let glassBefore = 0;
+    let saleNumber = "";
+    await step("make the intake ticket READY via API", page, async () => {
+      const list = await apiGet<{ items: { id: string; ticketNumber: string }[] }>(page, `/api/repairs?search=${ticketNumber}`);
+      readyId = list.items.find((i) => i.ticketNumber === ticketNumber)?.id ?? "";
+      const [service] = await apiGet<StockItem[]>(page, "/api/inventory/items?barcode=SRV-DIAG-STD");
+      if (!readyId || !service) throw new Error("ticket or SRV-DIAG-STD missing");
+      await apiSend(page, "POST", `/api/repairs/${readyId}/items`, { itemId: service.id, quantity: 1 });
+      await apiSend(page, "PATCH", `/api/repairs/${readyId}/status`, { status: "DIAGNOSING" });
+      await apiSend(page, "PATCH", `/api/repairs/${readyId}/status`, { status: "READY" });
+    });
+    await step("POS: barcode scan adds the glass line", page, async () => {
+      await navLink(page, "nav.pos").click();
+      await expect(page.getByTestId("catalog-tile").first()).toBeVisible({ timeout: 15_000 });
+      glassBefore = await glassStock(page);
+      await scanGlass(page);
+      await expect(cartLines(page)).toHaveCount(1);
+      await expect(cartLines(page).first()).toContainText("RM 25.00");
+    });
+    await step("POS: mixed cart (ready repair + glass), CASH exact, 80mm receipt", page, async () => {
+      await page.getByTestId("open-ready-repairs").click();
+      await page.getByTestId("ready-repairs").getByRole("radio", { name: new RegExp(ticketNumber) }).click();
+      await expect(cartLines(page)).toHaveCount(2);
+      await page.getByRole("button", { name: tr("pos.exact") }).click();
+      await audit(page, "pos cart");
+      await page.getByRole("button", { name: tr("pos.completeSale") }).click();
+      await expect(page.getByRole("heading", { name: tr("pos.saleComplete") })).toBeVisible();
+      await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 20_000 });
+      saleNumber = await receiptNumber(page, /S-\d{4}-\d{4}/);
+      if (!saleNumber) throw new Error("synced sale receipt has no S-YYMM-XXXX number");
+      await page.locator('[data-print="receipt-80mm"]').screenshot({ path: join(OUT, "sale-receipt-80mm.png") });
+      await page.pdf({ path: join(OUT, "sale-receipt-80mm.pdf"), width: "80mm", printBackground: true });
+      const detail = await apiGet<{ status: string }>(page, `/api/repairs/${readyId}`);
+      expect(detail.status).toBe("COMPLETED");
+      expect(await glassStock(page)).toBe(glassBefore - 1);
+      const sales = await apiGet<{ items: { receiptNumber: string }[] }>(page, `/api/sales?search=${saleNumber}`);
+      expect(sales.items.map((i) => i.receiptNumber)).toContain(saleNumber);
+    });
+    await step("POS: discount needs manager PIN 2222 and shows the approver", page, async () => {
+      await page.getByTestId("new-sale").click();
+      await scanGlass(page);
+      await expect(cartLines(page)).toHaveCount(1);
+      await page.getByLabel(tr("pos.discount"), { exact: true }).fill("100");
+      await page.getByRole("button", { name: tr("pos.discount.apply") }).click();
+      await page.keyboard.type("2222");
+      await expect(page.getByTestId("discount-approved")).toContainText(tr("pos.discount.approvedBy", { name: "" }).trim());
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await audit(page, "pos discount");
+      await page.getByRole("button", { name: tr("pos.cart.clear") }).click();
+      await expect(cartLines(page)).toHaveCount(0);
+    });
+    await step("sales history + manager-PIN void restores stock and reopens the repair", page, async () => {
+      await navLink(page, "nav.sales").click();
+      await audit(page, "sales");
+      const row = page.getByRole("row", { name: new RegExp(saleNumber) });
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await row.click();
+      await page.getByRole("button", { name: tr("sales.void") }).click();
+      await page.getByLabel(tr("sales.voidReason")).fill("E2E void");
+      await page.getByRole("button", { name: tr("sales.voidContinue") }).click();
+      await page.keyboard.type("2222");
+      await expect(page.getByRole("dialog").getByText(tr("status.VOIDED")).first()).toBeVisible({ timeout: 15_000 });
+      expect((await apiGet<{ status: string }>(page, `/api/repairs/${readyId}`)).status).toBe("READY");
+      expect(await glassStock(page)).toBe(glassBefore);
+    });
+    await step("offline checkout: queued LOCAL-S receipt, replays to a real S- number", page, async () => {
+      for (let i = 0; i < 3 && (await page.getByRole("dialog").count()) > 0; i++) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+      }
+      await navLink(page, "nav.pos").click();
+      await expect(page.getByTestId("catalog-tile").first()).toBeVisible({ timeout: 15_000 });
+      await context.setOffline(true);
+      await expect(page.locator('[data-sku="RET-USED-IP13"] button').first()).toBeDisabled();
+      await expect(page.getByRole("button", { name: tr("pos.discount.apply") })).toBeDisabled();
+      await scanGlass(page);
+      await expect(cartLines(page)).toHaveCount(1);
+      await page.getByRole("button", { name: tr("pos.exact") }).click();
+      await page.getByRole("button", { name: tr("pos.completeSale") }).click();
+      await expect(outboxState(page, "QUEUED")).toBeVisible();
+      await expect(page.getByTestId("pending-sync")).toBeVisible();
+      expect(await receiptNumber(page, /LOCAL-S-[A-Z0-9]{6}/)).not.toBe("");
+      await context.setOffline(false);
+      await expect(outboxState(page, "SYNCED")).toBeVisible({ timeout: 30_000 });
+      const real = await receiptNumber(page, /(?<!LOCAL-)S-\d{4}-\d{4}/);
+      if (!real) throw new Error("no server receipt number after sync");
+      const sales = await apiGet<{ items: { id: string; receiptNumber: string }[] }>(page, `/api/sales?search=${real}`);
+      const id = sales.items.find((i) => i.receiptNumber === real)?.id;
+      if (!id) throw new Error("offline sale missing from history");
+      await apiSend(page, "POST", `/api/sales/${id}/void`, { reason: "E2E cleanup", managerPin: "2222" });
+      expect(await glassStock(page)).toBe(glassBefore);
     });
     await step("locale toggle switches UI and persists across reload", page, async () => {
       const other = LOCALE === "EN" ? "MS" : "EN";
