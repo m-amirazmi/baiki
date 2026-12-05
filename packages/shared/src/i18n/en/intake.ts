@@ -101,6 +101,8 @@ export const enIntake = {
   "intake.saveFailed": "Could not save the ticket on this device",
   "intake.deviceListUnavailable": "Device list not available yet. Connect to the network once to download it.",
   "intake.ticketCreated": "Ticket created",
+  "intake.assignedTo": "Assigned to {name}",
+  "intake.unassigned": "No technician assigned yet",
   "intake.savedOnDevice": "Saved on this device. The tracking QR already works; the ticket number is finalised once it syncs.",
   "intake.reprintRequired": "The tracking QR changed during sync. Reprint this receipt for the customer.",
   "intake.print": "Print 80mm ticket",

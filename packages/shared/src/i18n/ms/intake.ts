@@ -103,6 +103,8 @@ export const msIntake: Record<keyof typeof enIntake, string> = {
   "intake.saveFailed": "Tiket tidak dapat disimpan pada peranti ini",
   "intake.deviceListUnavailable": "Senarai peranti belum tersedia. Sambung ke rangkaian sekali untuk memuat turunnya.",
   "intake.ticketCreated": "Tiket telah dibuat",
+  "intake.assignedTo": "Ditugaskan kepada {name}",
+  "intake.unassigned": "Belum ada juruteknik ditugaskan",
   "intake.savedOnDevice":
     "Disimpan pada peranti ini. Kod QR penjejakan sudah berfungsi; nombor tiket dimuktamadkan selepas disegerakkan.",
   "intake.reprintRequired": "Kod QR penjejakan berubah semasa penyegerakan. Cetak semula resit ini untuk pelanggan.",

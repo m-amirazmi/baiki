@@ -33,6 +33,9 @@ export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: Intak
         <div className="flex flex-col gap-3">
           <h1 className="text-2xl font-extrabold uppercase tracking-tight">{t("intake.ticketCreated")}</h1>
           <OutboxStateChip entry={entry} />
+          <p data-testid="intake-assignee" className="text-sm font-bold">
+            {receipt.techName ? t("intake.assignedTo", { name: receipt.techName }) : t("intake.unassigned")}
+          </p>
           {!synced ? <p className="text-sm text-muted-foreground">{t("intake.savedOnDevice")}</p> : null}
           {entry.reprintRequired ? (
             <p data-testid="reprint-required" className="border border-primary p-3 text-sm font-bold print:hidden">
