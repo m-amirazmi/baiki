@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: baiki
+          POSTGRES_PASSWORD: baiki_secret
+          POSTGRES_DB: baiki_pos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U baiki -d baiki_pos"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Local defaults point at the Postgres service above; the API tests read them from .env.
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Migrate and seed the test database
+        run: |
+          bun run db:migrate
+          bun run db:seed
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build

@@ -1,5 +1,7 @@
-# Production stack. Usage (see docs/deployment.md):
-#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+# Production stack. Images are built and pushed by GitHub Actions (.github/workflows/deploy.yml);
+# the VPS only pulls them. See docs/deployment.md.
+#   IMAGE_PREFIX=ghcr.io/m-amirazmi/baiki IMAGE_TAG=<git sha> \
+#     docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait
 services:
   postgres:
     image: postgres:16-alpine
@@ -30,9 +32,7 @@ services:
       - rustfs_data:/data
 
   api:
-    build:
-      context: .
-      target: api
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}-api:${IMAGE_TAG:?set IMAGE_TAG}
     restart: unless-stopped
     env_file: .env.production
     depends_on:
@@ -42,13 +42,7 @@ services:
         condition: service_started
 
   caddy:
-    build:
-      context: .
-      target: web
-      args:
-        VITE_API_URL: ${VITE_API_URL}
-        VITE_TRACKER_URL: ${VITE_TRACKER_URL}
-        VITE_STORAGE_PUBLIC_URL: ${VITE_STORAGE_PUBLIC_URL}
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}-web:${IMAGE_TAG:?set IMAGE_TAG}
     restart: unless-stopped
     environment:
       ACME_EMAIL: ${ACME_EMAIL}
@@ -60,8 +54,10 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - api
-      - rustfs
+      api:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
 
 volumes:
   pgdata:

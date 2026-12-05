@@ -39,7 +39,9 @@ ARG VITE_API_URL
 ARG VITE_TRACKER_URL
 ARG VITE_STORAGE_PUBLIC_URL
 ENV VITE_API_URL=$VITE_API_URL VITE_TRACKER_URL=$VITE_TRACKER_URL VITE_STORAGE_PUBLIC_URL=$VITE_STORAGE_PUBLIC_URL
-RUN bunx turbo run build --filter=@baiki/admin --filter=@baiki/counter --filter=@baiki/tracker
+# Run each app's build directly: turbo would scan the whole workspace and fail on the .env files
+# that .dockerignore keeps out of the image. The shared packages have no build step.
+RUN for app in admin counter tracker; do (cd apps/$app && bun run build) || exit 1; done
 
 FROM caddy:2-alpine AS web
 COPY Caddyfile /etc/caddy/Caddyfile

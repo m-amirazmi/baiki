@@ -1,5 +1,5 @@
 # Production reverse proxy + static SPA hosting (automatic TLS via Let's Encrypt).
-# DNS A/AAAA for api|admin|pos|track|files.afixgadget.my must point at this VPS before first start.
+# DNS (Cloudflare, DNS-only / grey cloud) must resolve these hosts to the VPS before first start.
 {
 	email {$ACME_EMAIL}
 }
@@ -29,27 +29,27 @@
 	file_server
 }
 
-api.afixgadget.my {
+api.afixgadget.merazmi.com {
 	import security
 	reverse_proxy api:14000
 }
 
-admin.afixgadget.my {
+admin.afixgadget.merazmi.com {
 	import spa admin
 }
 
-pos.afixgadget.my {
+counter.afixgadget.merazmi.com {
 	import spa counter
 }
 
-track.afixgadget.my {
+track.afixgadget.merazmi.com {
 	import spa tracker
 	# Tracking/tech tokens live in the URL path: never leak them via Referer.
 	header Referrer-Policy no-referrer
 }
 
 # S3 (RustFS) must be browser-reachable: presigned PUT/GET URLs are signed for this host.
-files.afixgadget.my {
+files.afixgadget.merazmi.com {
 	import security
 	reverse_proxy rustfs:9000
 }

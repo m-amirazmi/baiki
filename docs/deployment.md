@@ -1,106 +1,145 @@
-# Deployment runbook (single Singapore VPS)
+# Deployment runbook (Linode 2 GB, Singapore)
 
-Stack: `docker-compose.prod.yml` = postgres:16-alpine, rustfs, `api` (Dockerfile target `api`), `caddy` (Dockerfile target `web`).
-Caddy serves the three SPA builds from `/srv/{admin,counter,tracker}` baked into the image, so there is no separate static
-container. Because Vite inlines `VITE_*` at build time, the `caddy` image is per environment: rebuild it when URLs change.
+GitHub Actions does everything on push to `main`: test, build the two images, push them to GHCR, copy
+`docker-compose.prod.yml` + `deploy/deploy.sh` to the VPS, migrate, restart, smoke test. The VPS never builds.
 
-Hostnames (see `Caddyfile`): `api.`, `admin.`, `pos.`, `track.`, and `files.afixgadget.my` (RustFS S3). `files.` is required
-because the API signs presigned PUT/GET URLs for `S3_ENDPOINT`, which the browser must be able to reach.
+| Image                         | Contents                                                      |
+| :---------------------------- | :------------------------------------------------------------ |
+| `ghcr.io/m-amirazmi/baiki-api` | Bun + Elysia API (Dockerfile target `api`)                     |
+| `ghcr.io/m-amirazmi/baiki-web` | Caddy + the admin/counter/tracker SPA builds (target `web`)    |
 
-## 1. DNS and server
+Stack on the VPS: postgres:16, rustfs, api, caddy. Only Caddy publishes ports (80, 443 tcp/udp).
 
-1. Point A/AAAA records for the five hostnames above at the VPS. Open ports 80, 443/tcp and 443/udp.
-2. Install Docker + the compose plugin.
-3. `cp .env.production.example .env.production` and fill every `change-me` / `replace-with` value
-   (`openssl rand -base64 48` for secrets). Keep `DATABASE_URL` host as `postgres`. `.env.production` is git-ignored.
+| Host                                      | Serves                       |
+| :---------------------------------------- | :--------------------------- |
+| `api.afixgadget.merazmi.com`              | API (`/api/*`, `/openapi`)   |
+| `admin.afixgadget.merazmi.com`            | Backoffice SPA               |
+| `counter.afixgadget.merazmi.com`          | Counter PWA                  |
+| `track.afixgadget.merazmi.com`            | Tracker SPA                  |
+| `files.afixgadget.merazmi.com`            | RustFS S3 (presigned URLs)   |
 
-## 2. Build and start
+`files.` is not in the original list but is required: the API signs photo upload/download URLs for `S3_ENDPOINT`, and
+the browser must reach that host.
+
+## 1. Cloudflare DNS
+
+Create five **A** records under `merazmi.com` pointing at the Linode IPv4 address. Set each to **DNS only** (grey cloud).
+
+- Caddy gets Let's Encrypt certificates itself, which needs the hosts to reach the VPS directly.
+- Cloudflare's free certificate does not cover three-level names such as `counter.afixgadget.merazmi.com`, so the
+  orange-cloud proxy would fail TLS unless you buy an Advanced Certificate. Turn it on later only if you need it.
+
+## 2. Create the VPS (Linode)
+
+1. Ubuntu 24.04 LTS, Linode 2 GB plan, Singapore region. Add an SSH key when creating it.
+2. Optional: attach a Linode Cloud Firewall allowing 22, 80, 443 (tcp and udp).
+3. Generate a deploy key on your machine (no passphrase, used only by CI):
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/baiki_deploy -N "" -C baiki-ci-deploy
+   ```
+4. Bootstrap as root (`ssh root@<ip>`). Copy `deploy/bootstrap-vps.sh` over, then:
+   ```sh
+   DEPLOY_PUBLIC_KEY="$(cat ~/.ssh/baiki_deploy.pub)" bash bootstrap-vps.sh
+   ```
+   This creates the `deploy` user, installs Docker, adds 2 GB swap, and enables ufw (22, 80, 443). It does not change sshd.
+5. Confirm `ssh -i ~/.ssh/baiki_deploy deploy@<ip>` works **before** you disable root or password logins in sshd.
+
+## 3. GitHub configuration
+
+Settings > Environments > New environment named `production` (add yourself as a required reviewer if you want a
+manual gate). Add these environment secrets:
+
+| Secret             | Value                                                                              |
+| :----------------- | :--------------------------------------------------------------------------------- |
+| `VPS_HOST`         | Linode IPv4                                                                        |
+| `VPS_USER`         | `deploy`                                                                           |
+| `VPS_SSH_KEY`      | Contents of `~/.ssh/baiki_deploy` (the private key)                                 |
+| `VPS_KNOWN_HOSTS`  | Output of `ssh-keyscan -t ed25519 <ip>`. Check the fingerprint against the Linode console first. |
+
+`GITHUB_TOKEN` pushes the images. Package visibility can stay private: the deploy job logs the VPS into GHCR with a
+short-lived token and logs out again.
+
+## 4. Production env file (on the VPS only)
 
 ```sh
-docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+ssh deploy@<ip>
+cd /opt/baiki
+nano .env.production        # paste from .env.production.example, then fill every change-me value
+chmod 600 .env.production
 ```
 
-Caddy obtains TLS certificates automatically on first request once DNS resolves. The API creates the S3 bucket on startup
-(`ensureBucket`). Helper alias for the commands below:
+Secrets: `openssl rand -base64 48`. Do not reuse a secret across variables. Keep `DATABASE_URL` host as `postgres`.
+This file is never committed and never overwritten by a deploy.
+
+## 5. First deploy
+
+Push to `main` (or Actions > Deploy > Run workflow). The first run fails on the smoke test if the VPS has no env file yet,
+so create it (step 4) first. Caddy requests certificates on the first request to each host, so give DNS a few minutes.
+
+Then run once, on the VPS, with the seed for the first owner (creates the 4 outlets and one OWNER, no demo data):
+
+Pin the tag from the deploy run, then reuse the helper:
 
 ```sh
+export IMAGE_PREFIX=ghcr.io/m-amirazmi/baiki IMAGE_TAG=<sha-from-the-deploy-run>
 dc() { docker compose --env-file .env.production -f docker-compose.prod.yml "$@"; }
-```
 
-## 3. Migrate and first-time seed
-
-```sh
-dc run --rm -w /app/packages/db api bunx drizzle-kit migrate
-```
-
-First-time seed: `packages/db/src/seed-production.ts` creates the shop settings, the 4 outlets and one OWNER, and
-nothing else (no demo staff, PINs, taxonomy or stock). It only inserts missing rows, so re-running it never overwrites
-admin edits or resets the owner's password or PIN.
-
-```sh
 dc run --rm -w /app/packages/db \
   -e SEED_OWNER_EMAIL=owner@example.com -e SEED_OWNER_PASSWORD='<12+ chars>' -e SEED_OWNER_PIN='<4 digits>' \
   api bun src/seed-production.ts
 ```
 
-The PIN must not be a repeated digit or `1234`. The demo seed (`src/seed.ts`) refuses to run when `NODE_ENV=production`.
-Then, in the admin app: add managers, front desk and technicians with their own PINs, and set up taxonomy and catalog
-(or import from Deepsky, section 4).
+The PIN must not be a repeated digit or `1234`. The seed only inserts missing rows, so re-running it is safe. The demo seed
+(`src/seed.ts`) refuses to run in production. Then add managers, front desk and technicians in the admin app, and import
+stock with `src/scripts/import-deepsky.ts` (dry-run first, see the script header).
 
-Review shop settings (receipt text,
-T&C) in `admin.afixgadget.my`.
+Review shop settings (receipt text, T&C) in `admin.afixgadget.merazmi.com`.
 
-## 4. Import Deepsky CSV per outlet
+## 6. Smoke test
 
-Put exports in `./imports/` on the host (one per branch, e.g. `kt-hq.csv`). Always dry-run first:
-
-```sh
-dc run --rm -v "$PWD/imports:/imports:ro" api bun src/scripts/import-deepsky.ts --file /imports/kt-hq.csv --outlet KT-HQ --dry-run
-dc run --rm -v "$PWD/imports:/imports:ro" api bun src/scripts/import-deepsky.ts --file /imports/kt-hq.csv --outlet KT-HQ
-```
-
-Outlet codes: `KT-HQ`, `DGN`, `KMM`, `BSU`. Expected columns and aliases are documented at the top of
-`apps/api/src/scripts/import-deepsky.ts` (a sample is in `apps/api/src/scripts/__fixtures__/deepsky-sample.csv`). Items are
-matched by SKU then barcode; stock at the chosen outlet is set to the CSV quantity (ledger rows with reason
-"Deepsky import"). Re-running the same file changes nothing. Invalid rows are listed and skipped. Create categories in
-admin first if you want the CSV `category` column linked (unmatched names are left unset).
-
-Local dev equivalent: `bun run import:deepsky -- --file /abs/path.csv --outlet KT-HQ --dry-run` (use an absolute path; the
-script runs from `apps/api`).
-
-## 5. Smoke test
-
-- `curl https://api.afixgadget.my/api/health` returns `{"status":"ok"}`.
-- Sign in at `https://admin.afixgadget.my`, bind a terminal at `https://pos.afixgadget.my/bind`, do one intake with a photo
-  (exercises `files.afixgadget.my` CORS) and open the receipt QR at `https://track.afixgadget.my/r/<token>`.
-- Cookies are `Secure` when `NODE_ENV=production` (`apps/api/src/lib/cookies.ts`, Better Auth `useSecureCookies`). CORS and
-  Better Auth trusted origins come from `ADMIN_ORIGIN` / `COUNTER_ORIGIN` / `TRACKER_ORIGIN`.
-- RustFS CORS: the API sets the bucket CORS policy for the three origins on every start (`ensureBucket` in
-  `apps/api/src/lib/storage.ts`; verified against RustFS in dev). Check the API log for a `[storage] Could not set CORS`
-  warning if photo uploads fail. Public read of `VITE_STORAGE_PUBLIC_URL` objects also
-  needs an anonymous-read bucket policy (not automated).
-
-## 6. Backups
-
-```sh
-dc exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > backup-$(date +%F).dump
-```
-
-Run nightly from cron and copy off the VPS. Restore into an empty DB:
-`dc exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backup.dump`.
-Also back up the `rustfs_data` volume (photos) and `.env.production` (losing `COOKIE_SECRET` only logs terminals out;
-losing `BETTER_AUTH_SECRET` invalidates sessions).
+- `curl https://api.afixgadget.merazmi.com/api/health` returns `{"status":"ok"}`.
+- Sign in at `https://admin.afixgadget.merazmi.com`, bind a terminal at `https://counter.afixgadget.merazmi.com/bind`,
+  take one intake with a photo (exercises `files.` CORS), then open the receipt QR at
+  `https://track.afixgadget.merazmi.com/r/<token>`.
+- Cookies are `Secure` in production. CORS and Better Auth trusted origins come from `ADMIN_ORIGIN`, `COUNTER_ORIGIN`
+  and `TRACKER_ORIGIN` in `.env.production`.
+- If photo uploads fail, check the API log for `[storage] Could not set CORS`. Public read of the `baiki-assets` bucket
+  needs an anonymous-read policy (not automated).
 
 ## 7. Updates and rollback
 
-Update: `git pull && dc up -d --build`, then run the migrate command if the release added migrations. Take a `pg_dump`
-before migrating. Counter terminals pick up a new PWA build on next load (`sw.js` and `index.html` are never cached).
+Every push to `main` deploys. Before a release that adds migrations, back up (section 8).
 
-Rollback: `git checkout <previous-tag> && dc up -d --build`. Migrations are forward-only; if a release added one, restore
-the pre-migration dump (`pg_restore` above) before starting the older code.
+Rollback to an earlier commit: run the deploy with that SHA by hand on the VPS:
+
+```sh
+cd /opt/baiki
+export IMAGE_PREFIX=ghcr.io/m-amirazmi/baiki IMAGE_TAG=<older-sha>
+echo "<github-token>" | docker login ghcr.io -u m-amirazmi --password-stdin
+docker compose --env-file .env.production -f docker-compose.prod.yml pull
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait
+```
+
+Migrations are forward-only. If the release you are rolling back from added one, restore the pre-migration dump first.
+
+Counter terminals pick up a new PWA build on next load (`sw.js` and `index.html` are never cached).
+
+## 8. Backups (not configured)
+
+No block-storage or backup plan is on this VPS. Everything lives on the single disk: the `pgdata` and `rustfs_data`
+volumes and `.env.production`. Without an off-server copy a disk failure loses the data. A minimal option is a nightly dump
+copied off the VPS:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
+  sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > backup-$(date +%F).dump
+```
+
+Also keep `.env.production` somewhere safe. Losing `COOKIE_SECRET` only logs terminals out. Losing `BETTER_AUTH_SECRET`
+invalidates sessions. Restore into an empty DB with `pg_restore --clean --if-exists`.
 
 ## Verification status
 
-The Dockerfile, Caddyfile and compose file were written without Docker available on the authoring machine and have not been
-built or run. `turbo prune @baiki/api --docker` and `bun install --frozen-lockfile` on the pruned output were verified
-locally.
+Verified locally: migrate, seed, typecheck, lint, tests (279 API tests) and the `api` and `web` image builds with podman.
+Not yet verified: the GitHub Actions workflows, a real VPS deploy, and the migrate step inside the api image against a
+live database. `bootstrap-vps.sh` has not run on a real server.
