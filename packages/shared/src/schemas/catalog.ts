@@ -279,3 +279,41 @@ export const stockMatrixSchema = z.object({
   total: z.number().int(),
 });
 export type StockMatrix = z.infer<typeof stockMatrixSchema>;
+
+/** Counter POS catalog row: no cost price; quantity is the terminal outlet's balance (null when stock is not tracked). */
+export const counterCatalogItemSchema = z.object({
+  id: uuidSchema,
+  sku: z.string(),
+  barcode: z.string().nullable(),
+  name: z.string(),
+  itemType: z.enum(["RETAIL", "SERVICE"]),
+  categoryId: uuidSchema.nullable(),
+  brandId: uuidSchema.nullable(),
+  modelId: uuidSchema.nullable(),
+  sellingPriceSen: senSchema,
+  isSerialized: z.boolean(),
+  trackStock: z.boolean(),
+  lowStockThreshold: z.number().int().min(0),
+  imageKey: z.string().nullable(),
+  quantity: z.number().int().nullable(),
+  updatedAt: z.iso.datetime(),
+});
+export type CounterCatalogItem = z.infer<typeof counterCatalogItemSchema>;
+
+export const counterCatalogSchema = z.object({
+  outletId: uuidSchema,
+  syncedAt: z.iso.datetime(),
+  items: z.array(counterCatalogItemSchema),
+});
+export type CounterCatalog = z.infer<typeof counterCatalogSchema>;
+
+export const serializedUnitsQuerySchema = z
+  .object({
+    itemId: uuidSchema.optional(),
+    imei: z.string().trim().min(4).max(32).optional(),
+  })
+  .refine((v) => v.itemId !== undefined || v.imei !== undefined, {
+    path: ["itemId"],
+    message: "Provide itemId or imei",
+  });
+export type SerializedUnitsQuery = z.infer<typeof serializedUnitsQuerySchema>;

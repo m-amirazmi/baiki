@@ -12,7 +12,9 @@ import {
 import { msIntake } from "./ms/intake";
 import { msReceipt } from "./ms/receipt";
 import { msTrack } from "./ms/track";
-import { msPos, msRepairs } from "./ms/repairs";
+import { msPos } from "./ms/pos";
+import { msRepairs } from "./ms/repairs";
+import { msSales } from "./ms/sales";
 
 /** Complete by construction: a key missing from any namespace file fails typecheck here. */
 export const ms: Record<keyof typeof en, string> = {
@@ -28,5 +30,6 @@ export const ms: Record<keyof typeof en, string> = {
   ...msIntake,
   ...msRepairs,
   ...msPos,
+  ...msSales,
   ...msTrack,
 };

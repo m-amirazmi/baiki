@@ -20,11 +20,3 @@ export const enRepairs = {
   "handoff.message": "Hi {name}, new repair {ticket} ({device}). Open the workbench: {url}",
   "handoff.messageNoName": "Hi, new repair {ticket} ({device}). Open the workbench: {url}",
 } as const;
-
-export const enPos = {
-  "pos.eyebrow": "Counter system • Baiki POS",
-  "pos.title": "Baiki counter",
-  "pos.description": "Active outlets loaded via Eden Treaty + TanStack Query",
-  "pos.branchActive": "Branch active",
-  "pos.noOutlets": "No outlets found.",
-} as const;

@@ -1,4 +1,4 @@
-import type { enPos, enRepairs } from "../en/repairs";
+import type { enRepairs } from "../en/repairs";
 
 export const msRepairs: Record<keyof typeof enRepairs, string> = {
   "repairs.eyebrow": "Sistem kaunter • Pembaikan",
@@ -22,12 +22,4 @@ export const msRepairs: Record<keyof typeof enRepairs, string> = {
   "handoff.noPhone": "Tiada nombor WhatsApp juruteknik. Gunakan kod QR sebaliknya.",
   "handoff.message": "Hai {name}, pembaikan baharu {ticket} ({device}). Buka meja kerja: {url}",
   "handoff.messageNoName": "Hai, pembaikan baharu {ticket} ({device}). Buka meja kerja: {url}",
-};
-
-export const msPos: Record<keyof typeof enPos, string> = {
-  "pos.eyebrow": "Sistem kaunter • Baiki POS",
-  "pos.title": "Kaunter Baiki",
-  "pos.description": "Cawangan aktif dimuatkan melalui Eden Treaty + TanStack Query",
-  "pos.branchActive": "Cawangan aktif",
-  "pos.noOutlets": "Tiada cawangan ditemui.",
 };

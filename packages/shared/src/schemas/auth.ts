@@ -43,3 +43,13 @@ export const authMeSchema = z.object({
   staffExpiresAt: z.iso.datetime().nullable(),
 });
 export type AuthMeDto = z.infer<typeof authMeSchema>;
+
+export const managerPinVerifySchema = z.object({ pin: pinSchema });
+export type ManagerPinVerifyInput = z.infer<typeof managerPinVerifySchema>;
+
+export const managerApprovalSchema = z.object({
+  approverId: uuidSchema,
+  approverName: z.string(),
+  role: z.enum(USER_ROLES),
+});
+export type ManagerApproval = z.infer<typeof managerApprovalSchema>;

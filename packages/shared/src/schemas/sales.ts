@@ -23,6 +23,9 @@ export const checkoutLineSchema = z.discriminatedUnion("lineType", [
 ]);
 export type CheckoutLine = z.infer<typeof checkoutLineSchema>;
 
+/** 409 code when `expectedTotalSen` no longer matches the server-computed total (price changed while offline). */
+export const PRICE_CHANGED = "PRICE_CHANGED";
+
 export const checkoutSchema = z
   .object({
     clientMutationId: clientMutationIdSchema.optional(),
@@ -32,6 +35,8 @@ export const checkoutSchema = z
     managerPin: pinSchema.optional(),
     paymentMethod: z.enum(PAYMENT_METHODS),
     amountTenderedSen: senSchema,
+    /** Total the cashier saw. A mismatch with the server total is rejected with 409 PRICE_CHANGED. */
+    expectedTotalSen: senSchema.optional(),
   })
   .refine((v) => v.discountAmountSen === 0 || v.managerPin !== undefined, {
     path: ["managerPin"],

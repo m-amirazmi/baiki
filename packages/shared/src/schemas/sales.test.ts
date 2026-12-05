@@ -72,3 +72,17 @@ describe("voidSaleSchema", () => {
     expect(voidSaleSchema.safeParse({ reason: "wrong item", managerPin: "2222" }).success).toBe(true);
   });
 });
+
+describe("expectedTotalSen", () => {
+  test("is optional and must be a non-negative integer sen", () => {
+    const body = {
+      lines: [{ lineType: "REPAIR_TICKET" as const, repairTicketId: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" }],
+      paymentMethod: "CASH" as const,
+      amountTenderedSen: 100,
+    };
+    expect(checkoutSchema.safeParse(body).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...body, expectedTotalSen: 100 }).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...body, expectedTotalSen: 1.5 }).success).toBe(false);
+    expect(checkoutSchema.safeParse({ ...body, expectedTotalSen: -1 }).success).toBe(false);
+  });
+});
