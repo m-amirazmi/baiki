@@ -1,16 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
-import { formatIssueSummary, formatSen, generateRepairToken } from "@baiki/shared";
-import { BrandModelStep } from "../components/intake/brand-model-step";
-import { CustomerStep } from "../components/intake/customer-step";
-import { DeviceTypeStep } from "../components/intake/device-type-step";
+import { formatIssueSummary, formatSen, generateRepairToken, type KnownDevice } from "@baiki/shared";
 import { IntakeReceiptView } from "../components/intake/intake-receipt-view";
+import { IntakeStepBody } from "../components/intake/intake-step-body";
 import { IntakeSummaryPanel } from "../components/intake/intake-summary-panel";
-import { IssueStep } from "../components/intake/issue-step";
 import { StepSkeleton } from "../components/intake/step-skeleton";
-import { SummaryStep } from "../components/intake/summary-step";
 import { TermsDialog } from "../components/intake/terms-dialog";
-import { TermsSignatureStep } from "../components/intake/terms-signature-step";
 import { OfflineNotice } from "../components/offline-notice";
 import {
   buildIntakePayload,
@@ -20,10 +15,13 @@ import {
   TERMS_STEP,
   isStepComplete,
   issueNames,
+  knownDevicePatch,
+  stepIndex,
   type IntakeDraft,
 } from "../lib/intake-draft";
 import { enqueueIntake, processOutbox } from "../lib/outbox";
 import { useShopSettings, useTaxonomy, useTechnicians } from "../lib/queries";
+import { useCustomerLookup } from "../lib/use-customer-lookup";
 import { useRepairStats } from "../lib/use-repair-stats";
 import { useSession } from "../lib/session-context";
 import { uuidv7 } from "../lib/uuid";
@@ -52,7 +50,9 @@ export function IntakePage() {
   const techs = useMemo(() => technicians.data ?? [], [technicians.data]);
   const tech = techs.find((item) => item.id === draft.techId) ?? null;
   const label = labelFor(tree, draft);
-  const last = step === INTAKE_STEPS.length - 1;
+  const stepKey = INTAKE_STEPS[step]?.key ?? "summary";
+  const last = stepKey === "summary";
+  const lookup = useCustomerLookup(draft.phone);
 
   const reset = () => {
     setDraft(EMPTY_DRAFT);
@@ -99,36 +99,26 @@ export function IntakePage() {
     );
   }
 
-  // Leaving the customer step asks the customer to accept the T&C (and sign) before technician assignment.
+  // A known device fills the pickers it can and jumps past them (to Issues when the model still exists).
+  const pickKnown = (device: KnownDevice) => {
+    const picked = knownDevicePatch(tree, draft, device);
+    patch(picked.patch);
+    setStep(stepIndex(picked.next));
+  };
+
+  // Leaving the issues step asks the customer to accept the T&C (and sign) before technician assignment.
   const next = () => {
-    if (step === TERMS_STEP - 1 && !isStepComplete(TERMS_STEP, draft)) setTermsOpen(true);
+    if (step === TERMS_STEP - 1 && !isStepComplete("terms", draft)) setTermsOpen(true);
     else setStep(step + 1);
   };
 
   const rows = [
+    { label: t("common.customer"), value: draft.customerName.trim() || "-" },
     { label: t("common.device"), value: label || "-" },
     { label: t("common.issue"), value: formatIssueSummary(issueNames(tree, draft), draft.reportedIssue) || "-" },
-    { label: t("common.customer"), value: draft.customerName.trim() || "-" },
     { label: t("common.estimate"), value: formatSen(draft.estimatedCostSen), mono: true },
     { label: t("common.deposit"), value: formatSen(draft.depositPaidSen), mono: true },
   ];
-
-  const body = () => {
-    switch (step) {
-      case 0:
-        return <DeviceTypeStep tree={tree} stats={stats} draft={draft} onChange={patch} />;
-      case 1:
-        return <BrandModelStep tree={tree} stats={stats} draft={draft} onChange={patch} />;
-      case 2:
-        return <IssueStep tree={tree} draft={draft} onChange={patch} />;
-      case 3:
-        return <CustomerStep draft={draft} onChange={patch} />;
-      case 4:
-        return <TermsSignatureStep draft={draft} onChange={patch} technicians={techs} onReviewTerms={() => setTermsOpen(true)} />;
-      default:
-        return <SummaryStep draft={draft} deviceLabel={label} issueNames={issueNames(tree, draft)} techName={tech?.name ?? null} />;
-    }
-  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -145,12 +135,22 @@ export function IntakePage() {
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {termsOpen ? (
               <StepSkeleton />
-            ) : taxonomy.isPending ? (
+            ) : stepKey !== "customer" && taxonomy.isPending ? (
               <Skeleton className="h-64 w-full" />
-            ) : taxonomy.error ? (
+            ) : stepKey !== "customer" && taxonomy.error ? (
               <OfflineNotice>{t("intake.deviceListUnavailable")}</OfflineNotice>
             ) : (
-              body()
+              <IntakeStepBody
+                step={stepKey}
+                draft={draft}
+                onChange={patch}
+                tree={tree}
+                stats={stats}
+                lookup={lookup}
+                technicians={techs}
+                onPickKnown={pickKnown}
+                onReviewTerms={() => setTermsOpen(true)}
+              />
             )}
             {last && submitError ? (
               <p role="alert" className="text-sm text-destructive">
@@ -166,7 +166,7 @@ export function IntakePage() {
         onPrevious={step > 0 ? () => setStep(step - 1) : undefined}
         onNext={last ? () => void submit() : next}
         nextLabel={last ? t("intake.createTicket") : undefined}
-        nextDisabled={last ? saving || !shop.data : !isStepComplete(step, draft)}
+        nextDisabled={last ? saving || !shop.data : !isStepComplete(stepKey, draft)}
       />
       {termsOpen ? (
         <TermsDialog

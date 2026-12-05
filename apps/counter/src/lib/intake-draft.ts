@@ -1,17 +1,21 @@
-import { myPhoneSchema, type CategoryTree, type TranslationKey } from "@baiki/shared";
+import { myPhoneSchema, type CategoryTree, type KnownDevice, type TranslationKey } from "@baiki/shared";
 import type { IntakePayload } from "./db";
 
 export const INTAKE_STEPS = [
+  { key: "customer", labelKey: "intake.step.customer" },
   { key: "device", labelKey: "intake.step.device" },
   { key: "model", labelKey: "intake.step.model" },
   { key: "issue", labelKey: "intake.step.issue" },
-  { key: "customer", labelKey: "intake.step.customer" },
   { key: "terms", labelKey: "intake.step.terms" },
   { key: "summary", labelKey: "intake.step.summary" },
 ] as const satisfies readonly { key: string; labelKey: TranslationKey }[];
 
+export type IntakeStepKey = (typeof INTAKE_STEPS)[number]["key"];
+
+export const stepIndex = (key: IntakeStepKey): number => INTAKE_STEPS.findIndex((s) => s.key === key);
+
 /** Index of the Tech & terms step; the T&C dialog opens when leaving the step before it. */
-export const TERMS_STEP = INTAKE_STEPS.findIndex((s) => s.key === "terms");
+export const TERMS_STEP = stepIndex("terms");
 
 export interface IntakeDraft {
   categoryId: string | null;
@@ -51,22 +55,58 @@ export const EMPTY_DRAFT: IntakeDraft = {
 
 export const isValidPhone = (phone: string): boolean => myPhoneSchema.safeParse(phone).success;
 
-/** Whether the user may leave step `index`. */
-export function isStepComplete(index: number, draft: IntakeDraft): boolean {
-  switch (index) {
-    case 0:
-      return draft.categoryId !== null;
-    case 1:
-      return draft.brandId !== null && draft.modelId !== null;
-    case 2:
-      return draft.issueIds.length > 0 || draft.reportedIssue.trim() !== "";
-    case 3:
+/** Whether the user may leave the step. */
+export function isStepComplete(key: IntakeStepKey, draft: IntakeDraft): boolean {
+  switch (key) {
+    case "customer":
       return draft.customerName.trim() !== "" && isValidPhone(draft.phone);
-    case 4:
+    case "device":
+      return draft.categoryId !== null;
+    case "model":
+      return draft.brandId !== null && draft.modelId !== null;
+    case "issue":
+      return draft.issueIds.length > 0 || draft.reportedIssue.trim() !== "";
+    case "terms":
       return draft.accepted;
-    default:
+    case "summary":
       return true;
   }
+}
+
+/**
+ * Picking a known device: prefill what still exists in this counter's taxonomy and say where to go next.
+ * A full match skips to Issues; a device whose model was removed keeps its IMEI and continues to the pickers.
+ */
+export function knownDevicePatch(
+  tree: CategoryTree[],
+  draft: IntakeDraft,
+  device: KnownDevice,
+): { patch: Partial<IntakeDraft>; next: IntakeStepKey } {
+  const category = tree.find((c) => c.id === device.categoryId);
+  const brand = category?.brands.find((b) => b.id === device.brandId);
+  const model = brand?.models.find((m) => m.id === device.modelId);
+  const imei = device.imeiOrSerial ?? draft.imei;
+  // Issues belong to a category: keep the picks only when the category stays the same.
+  const issueIds = category && category.id === draft.categoryId ? draft.issueIds : [];
+  if (category && brand && model) {
+    return {
+      patch: { categoryId: category.id, brandId: brand.id, modelId: model.id, imei, issueIds },
+      next: "issue",
+    };
+  }
+  if (category) {
+    return {
+      patch: { categoryId: category.id, brandId: brand?.id ?? null, modelId: null, imei, issueIds },
+      next: "model",
+    };
+  }
+  return { patch: { imei }, next: "device" };
+}
+
+/** Whether the draft already holds this known device (for the tile's selected state). */
+export function isKnownDeviceSelected(draft: IntakeDraft, device: KnownDevice): boolean {
+  if (device.imeiOrSerial) return draft.imei.trim() === device.imeiOrSerial;
+  return device.modelId !== null && draft.modelId === device.modelId;
 }
 
 export function findSelection(tree: CategoryTree[], draft: IntakeDraft) {
@@ -81,7 +121,6 @@ export function issueNames(tree: CategoryTree[], draft: IntakeDraft): string[] {
   const issues = findSelection(tree, draft).category?.issues ?? [];
   return issues.filter((i) => draft.issueIds.includes(i.id)).map((i) => i.name);
 }
-
 
 export function deviceLabel(tree: CategoryTree[], draft: IntakeDraft): string {
   const { brand, model } = findSelection(tree, draft);

@@ -65,8 +65,13 @@ async function pickModel(page: Page, device: string) {
 }
 
 async function fillIntake(page: Page, phone: string, name: string, device: string) {
-  await page.getByRole("radio", { name: /Smartphones/ }).click();
+  // Customer first: a new number shows the "New customer" state (online) and the name field.
+  await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
+  await page.getByLabel(trRx("intake.customerName")).fill(name);
   await audit(page, "intake step 1");
+  await next(page);
+  await page.getByRole("radio", { name: /Smartphones/ }).click();
+  await audit(page, "intake step 2");
   await next(page);
   await page.getByRole("radio", { name: /Apple/ }).click();
   await pickModel(page, device);
@@ -74,12 +79,8 @@ async function fillIntake(page: Page, phone: string, name: string, device: strin
   await page.getByRole("checkbox", { name: "Screen crack" }).click();
   await expect(page.getByRole("checkbox", { name: "Screen crack" })).toHaveAttribute("aria-checked", "true");
   await page.getByLabel(trRx("intake.issueDetailOptional")).fill(`E2E-${RUN} cracked screen`);
-  await audit(page, "intake step 3");
-  await next(page);
-  await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
-  await page.getByLabel(trRx("intake.customerName")).fill(name);
   await audit(page, "intake step 4");
-  // Leaving the customer step opens the T&C dialog: sign, tick, accept.
+  // Leaving the issues step opens the T&C dialog: sign, tick, accept.
   await next(page);
   const terms = page.getByRole("dialog");
   await expect(terms).toBeVisible();
@@ -274,22 +275,40 @@ async function main() {
       const text = decodeURIComponent(href.split("?text=")[1] ?? "");
       expect(text).toContain(`/t/${techToken}`);
     });
-    await step("returning customer lookup autofills name", page, async () => {
+    await step("returning customer: name, open ticket, known device skips to issues", page, async () => {
       for (let i = 0; i < 3 && (await page.getByRole("dialog").count()) > 0; i++) {
         await page.keyboard.press("Escape");
         await page.waitForTimeout(400);
       }
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await openIntake(page);
-      await page.getByRole("radio", { name: /Smartphones/ }).click();
-      await next(page);
-      await page.getByRole("radio", { name: /Apple/ }).click();
-      await pickModel(page, "iPhone 14");
-      await next(page);
-      await page.getByLabel(trRx("intake.issueDetailOptional")).fill("lookup");
-      await next(page);
       await page.getByLabel(trRx("intake.whatsappPhone")).fill(phone);
-      await expect(page.getByLabel(trRx("intake.customerName"))).toHaveValue(customer, { timeout: 10_000 });
+      await expect(page.getByTestId("confirmed-customer-name")).toHaveText(customer, { timeout: 10_000 });
+      // The ticket created above is still open at this outlet: warned, and viewable in the drawer.
+      const open = page.getByTestId("open-tickets");
+      await expect(open).toContainText(ticketNumber);
+      await audit(page, "intake customer context");
+      await page.screenshot({ path: join(OUT, "intake-returning-customer.png") });
+      await open.getByRole("button", { name: trRx("intake.viewTicket") }).first().click();
+      await expect(page.getByRole("dialog").getByText(ticketNumber).first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await next(page);
+      await page.getByTestId("known-device").filter({ hasText: "iPhone 14" }).click();
+      await expect(page.getByLabel(trRx("intake.issueDetailOptional"))).toBeVisible();
+      await expect(page.getByText(tr("intake.stepCounter", { current: 4, total: 6 }), { exact: true })).toBeVisible();
+    });
+    await step("seeded customer: purchase + repair history, bought-here device", page, async () => {
+      await openRepairList(page);
+      await openIntake(page);
+      await page.getByLabel(trRx("intake.whatsappPhone")).fill("0137770101");
+      await expect(page.getByTestId("confirmed-customer-name")).toHaveText("Zarina Yusof", { timeout: 10_000 });
+      await expect(page.getByTestId("customer-history")).toContainText("R-2611-0901");
+      await expect(page.getByTestId("customer-history")).toContainText("R-2611-0902");
+      await next(page);
+      const bought = page.getByTestId("known-device").filter({ hasText: "3825" });
+      await expect(bought).toContainText(tr("intake.boughtHere", { date: "" }).replace(/\s*·\s*$/, ""));
+      await page.screenshot({ path: join(OUT, "intake-known-devices.png") });
       await openRepairList(page);
     });
     await step("offline intake -> QUEUED + PENDING SYNC", page, async () => {

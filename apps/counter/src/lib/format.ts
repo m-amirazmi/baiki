@@ -3,6 +3,9 @@ import { LOCALE_TAGS, type Locale } from "@baiki/shared";
 export const formatDateTime = (iso: string | number | Date, locale: Locale): string =>
   new Date(iso).toLocaleString(LOCALE_TAGS[locale], { dateStyle: "medium", timeStyle: "short" });
 
+export const formatDate = (iso: string | number | Date, locale: Locale): string =>
+  new Date(iso).toLocaleDateString(LOCALE_TAGS[locale], { dateStyle: "medium" });
+
 export const trackerUrl = (path: "r" | "t", token: string): string => {
   const base = (import.meta.env.VITE_TRACKER_URL ?? "http://localhost:14300").replace(/\/$/, "");
   return `${base}/${path}/${token}`;

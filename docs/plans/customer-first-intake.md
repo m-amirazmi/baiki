@@ -156,6 +156,18 @@ When no customer matches, return `{ customer: null, devices: [], openTickets: []
 
 **Gate:** typecheck, lint, test, `bun run test:e2e` with `bun run dev` running. Commit `feat(counter): …`.
 
+**Done (2026-12-05). Notes for WS3 and WS4:**
+
+- `useCustomerLookup(phone)` (`src/lib/use-customer-lookup.ts`) is called once in `intake-page.tsx` and passed down;
+  `data` is undefined offline or for an incomplete number.
+- Known-device picks go through `knownDevicePatch(tree, draft, device)` in `intake-draft.ts`, which returns the patch
+  and the next step key. A device whose category still exists but whose model is gone keeps the category and IMEI and
+  lands on Brand & model (one step further than the plan's "IMEI only"). The rework choice (WS3) hooks in at
+  `pickKnown` in `intake-page.tsx` and the tile `meta` in `known-devices.tsx`.
+- The T&C dialog now opens when leaving Issues (the step before Tech & terms).
+- The customer name autofills once per matched customer and is shown as confirmed text with "Edit name"; a number that
+  stops matching clears a name we filled. E2E checks `data-testid="confirmed-customer-name"`.
+
 ## WS3: warranty rework flow
 
 **Depends on:** WS2 (same files). **Scope:** counter intake, receipt, repair drawer; admin repair detail/list;
@@ -198,6 +210,6 @@ the code and delegate:
 Each WS ends by ticking its box here and noting anything it deferred in `docs/backlog.md`.
 
 - [x] WS1 database, shared contract, API
-- [ ] WS2 counter intake, customer first
+- [x] WS2 counter intake, customer first
 - [ ] WS3 warranty rework flow
 - [ ] WS4 phone search starts an intake
