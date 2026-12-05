@@ -64,6 +64,11 @@ to `scripts/.out/`. Demo PINs: 1111 owner, 2222 KT manager, 3333 KT front desk, 
 
 Conventional Commits: `<type>(<scope>): <imperative summary>` (header under 72 chars). Types: `feat fix refactor test docs chore build perf style`. Scopes: `monorepo db shared api-client ui api admin counter tracker auth storage inventory repair sales infra deps`. Never stage `.env`.
 
+## Subagents
+
+`.claude/agents/`: `schema-test-runner` (haiku) runs migrations, seeds and the verification gates; `git-committer` (haiku)
+makes Conventional Commits and pushes.
+
 ## Docs
 
 - `docs/design-system.md`: UI spec and theme tokens.
