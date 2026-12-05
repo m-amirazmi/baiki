@@ -1,4 +1,4 @@
-import type { RepairDetail, RepairListItem } from "@baiki/shared";
+import type { RepairDetail, RepairListItem, TicketIssue } from "@baiki/shared";
 import type {
   customers,
   repairAttachments,
@@ -62,8 +62,10 @@ export function toDetail(
   attachments: (typeof repairAttachments.$inferSelect)[],
   logs: (typeof repairStatusLogs.$inferSelect)[],
   urls: Map<string, string>,
+  issues: TicketIssue[],
 ): RepairDetail {
   return {
+    issues,
     ...toListItem(t, c, outletName),
     brandId: t.brandId,
     modelId: t.modelId,

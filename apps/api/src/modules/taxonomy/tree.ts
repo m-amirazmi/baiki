@@ -24,6 +24,17 @@ export interface ModelRow {
   sortOrder: number;
   isActive?: boolean;
 }
+export interface IssueRow {
+  id: string;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  isActive?: boolean;
+}
+export interface IssueLinkRow {
+  issueId: string;
+  categoryId: string;
+}
 export interface ScopeRow {
   categoryId: string;
   scope: TaxonomyScope;
@@ -38,6 +49,8 @@ export function buildTree(
   scopes: ScopeRow[],
   brandRows: BrandRow[],
   modelRows: ModelRow[],
+  issueRows: IssueRow[] = [],
+  issueLinks: IssueLinkRow[] = [],
 ): CategoryTree[] {
   return [...cats].sort(bySort).map((c) => ({
     id: c.id,
@@ -61,5 +74,9 @@ export function buildTree(
           .sort(bySort)
           .map((m) => ({ id: m.id, name: m.name, imageKey: m.imageKey, sortOrder: m.sortOrder, isActive: m.isActive })),
       })),
+    issues: issueRows
+      .filter((i) => issueLinks.some((l) => l.issueId === i.id && l.categoryId === c.id))
+      .sort(bySort)
+      .map((i) => ({ id: i.id, slug: i.slug, name: i.name, sortOrder: i.sortOrder, isActive: i.isActive })),
   }));
 }

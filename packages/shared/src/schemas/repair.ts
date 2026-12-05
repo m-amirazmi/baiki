@@ -34,7 +34,10 @@ export const createRepairSchema = z.object({
   deviceLabel: z.string().trim().min(1),
   imeiOrSerial: nullableTrimmed.optional(),
   passcode: nullableTrimmed.optional(),
-  reportedIssue: z.string().trim().min(1),
+  /** Free-text detail; may be empty when at least one predefined issue is picked. */
+  reportedIssue: z.string().trim().max(2000).default(""),
+  /** Predefined repair issues (`repair_issues`) of the device's category. */
+  issueIds: z.array(uuidSchema).max(10).default([]),
   estimatedCostSen: senSchema.default(0),
   depositPaidSen: senSchema.default(0),
   customerSignature: z
@@ -46,8 +49,21 @@ export const createRepairSchema = z.object({
     .array(z.string().regex(/^repairs\/[^\s]+$/, "Photo key must be under repairs/"))
     .max(10)
     .optional(),
+}).refine((v) => v.issueIds.length > 0 || v.reportedIssue !== "", {
+  message: "Pick at least one issue or describe the problem",
+  path: ["reportedIssue"],
 });
 export type CreateRepairInput = z.infer<typeof createRepairSchema>;
+export type CreateRepairPayload = z.input<typeof createRepairSchema>;
+
+/** A predefined issue as frozen on a ticket. */
+export const ticketIssueSchema = z.object({ slug: z.string(), name: z.string() });
+export type TicketIssue = z.infer<typeof ticketIssueSchema>;
+
+/** One line for displays: picked issue names, then the free-text detail. */
+export function formatIssueSummary(names: readonly string[], detail: string): string {
+  return [names.join(", "), detail.trim()].filter((part) => part !== "").join(" — ");
+}
 
 export const repairListQuerySchema = paginationQuerySchema.extend({
   outletId: uuidSchema.optional(),
@@ -178,6 +194,7 @@ export const repairDetailSchema = repairListItemSchema.extend({
   modelId: uuidSchema.nullable(),
   passcode: z.string().nullable(),
   reportedIssue: z.string(),
+  issues: z.array(ticketIssueSchema),
   diagnosticNotes: z.string().nullable(),
   assignedTechId: uuidSchema.nullable(),
   intakeById: uuidSchema,

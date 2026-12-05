@@ -28,7 +28,7 @@ export function DeviceTypeStep({ tree, draft, onChange }: TaxonomyStepProps) {
             onChange(
               draft.categoryId === category.id
                 ? {}
-                : { categoryId: category.id, brandId: null, modelId: null, otherModel: false, customDevice: "" },
+                : { categoryId: category.id, brandId: null, modelId: null, otherModel: false, customDevice: "", issueIds: [] },
             )
           }
         />

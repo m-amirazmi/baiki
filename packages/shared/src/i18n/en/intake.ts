@@ -21,6 +21,8 @@ export const enIntake = {
   "intake.otherModelHint": "Not in the list",
   "intake.modelName": "Model name",
   "intake.reportedIssue": "Reported issue",
+  "intake.issuesLabel": "Issues (pick all that apply)",
+  "intake.issueDetailOptional": "Other details (optional)",
   "intake.issuePlaceholder": "Cracked screen, battery drains fast, no charging...",
   "intake.imeiOptional": "IMEI / serial (optional)",
   "intake.passcodeOptional": "Passcode (optional)",

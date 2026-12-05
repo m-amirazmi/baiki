@@ -19,6 +19,9 @@ export interface IntakeDraft {
   customDevice: string;
   imei: string;
   passcode: string;
+  /** Predefined issues (`category.issues`) picked for the device. */
+  issueIds: string[];
+  /** Free-text detail; required only when no predefined issue is picked. */
   reportedIssue: string;
   estimatedCostSen: number;
   depositPaidSen: number;
@@ -37,6 +40,7 @@ export const EMPTY_DRAFT: IntakeDraft = {
   customDevice: "",
   imei: "",
   passcode: "",
+  issueIds: [],
   reportedIssue: "",
   estimatedCostSen: 0,
   depositPaidSen: 0,
@@ -57,7 +61,7 @@ export function isStepComplete(index: number, draft: IntakeDraft): boolean {
     case 1:
       return draft.brandId !== null && (draft.modelId !== null || (draft.otherModel && draft.customDevice.trim() !== ""));
     case 2:
-      return draft.reportedIssue.trim() !== "";
+      return draft.issueIds.length > 0 || draft.reportedIssue.trim() !== "";
     case 3:
       return draft.customerName.trim() !== "" && isValidPhone(draft.phone);
     case 4:
@@ -73,6 +77,13 @@ export function findSelection(tree: CategoryTree[], draft: IntakeDraft) {
   const model = brand?.models.find((m) => m.id === draft.modelId);
   return { category, brand, model };
 }
+
+/** Names of the picked issues, in the category's order. */
+export function issueNames(tree: CategoryTree[], draft: IntakeDraft): string[] {
+  const issues = findSelection(tree, draft).category?.issues ?? [];
+  return issues.filter((i) => draft.issueIds.includes(i.id)).map((i) => i.name);
+}
+
 
 export function deviceLabel(tree: CategoryTree[], draft: IntakeDraft): string {
   const { brand, model } = findSelection(tree, draft);
@@ -101,6 +112,7 @@ export function buildIntakePayload(
     imeiOrSerial: imei === "" ? null : imei,
     passcode: passcode === "" ? null : passcode,
     reportedIssue: draft.reportedIssue.trim(),
+    issueIds: draft.issueIds,
     estimatedCostSen: draft.estimatedCostSen,
     depositPaidSen: draft.depositPaidSen,
     customerSignature: draft.signature,

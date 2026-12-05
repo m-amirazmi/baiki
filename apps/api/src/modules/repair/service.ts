@@ -1,10 +1,14 @@
-import { and, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import {
+  brands,
   customers,
   outlets,
   repairAttachments,
+  repairIssueCategories,
+  repairIssues,
   repairStatusLogs,
+  repairTicketIssues,
   repairTickets,
   shopSettings,
   users,
@@ -58,8 +62,8 @@ export async function getRepairDetail(id: string, actor: RepairActor): Promise<R
   if (!row || (actor.role !== "OWNER" && row.t.outletId !== actor.outletId)) {
     throw new HttpError(404, "REPAIR_NOT_FOUND", "Repair ticket not found");
   }
-  const { items, attachments, logs, urls } = await loadParts(id);
-  return toDetail(row.t, row.c, row.outletName, items, attachments, logs, urls);
+  const { items, attachments, logs, urls, issues } = await loadParts(id);
+  return toDetail(row.t, row.c, row.outletName, items, attachments, logs, urls, issues);
 }
 
 export interface CreateResult {
@@ -97,6 +101,27 @@ export async function listOutletTechnicians(outletId: string): Promise<CounterTe
     .orderBy(users.name);
 }
 
+/**
+ * Freezes the picked predefined issues onto the ticket. Each must apply to the device's category (via its brand).
+ * Inactive issues are accepted so an intake queued offline before a deactivation still syncs.
+ */
+async function insertTicketIssues(tx: DbTx, ticketId: string, brandId: string | null, issueIds: string[]): Promise<void> {
+  const ids = [...new Set(issueIds)];
+  if (ids.length === 0) return;
+  const mismatch = () => new HttpError(400, "ISSUE_CATEGORY_MISMATCH", "Repair issues must belong to the device category");
+  if (!brandId) throw mismatch();
+  const [brand] = await tx.select({ categoryId: brands.categoryId }).from(brands).where(eq(brands.id, brandId)).limit(1);
+  if (!brand) throw mismatch();
+  const rows = await tx
+    .select({ id: repairIssues.id, slug: repairIssues.slug, name: repairIssues.name })
+    .from(repairIssues)
+    .innerJoin(repairIssueCategories, eq(repairIssueCategories.issueId, repairIssues.id))
+    .where(and(inArray(repairIssues.id, ids), eq(repairIssueCategories.categoryId, brand.categoryId)))
+    .orderBy(asc(repairIssues.sortOrder), asc(repairIssues.name));
+  if (rows.length !== ids.length) throw mismatch();
+  await tx.insert(repairTicketIssues).values(rows.map((r) => ({ ticketId, issueId: r.id, slug: r.slug, name: r.name })));
+}
+
 async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInput): Promise<string> {
   if (input.assignedTechId) await assertAssignableTech(tx, input.assignedTechId, actor.outletId);
   const [settings] = await tx.select({ tnc: shopSettings.tncContent }).from(shopSettings).limit(1);
@@ -131,6 +156,7 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
     })
     .returning({ id: repairTickets.id });
   if (!ticket) throw new Error("repair insert returned no row");
+  await insertTicketIssues(tx, ticket.id, input.brandId ?? null, input.issueIds);
   await tx.insert(repairStatusLogs).values({
     ticketId: ticket.id,
     fromStatus: null,

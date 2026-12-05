@@ -3,6 +3,7 @@ import {
   CLOSED_STATUSES,
   ITEM_EDITABLE_STATUSES,
   type TechTicket,
+  type TicketIssue,
   type UserRole,
 } from "@baiki/shared";
 import type { repairAttachments, repairStatusLogs, repairTicketItems, repairTickets } from "@baiki/db/schema";
@@ -16,6 +17,7 @@ export interface TechParts {
   attachments: (typeof repairAttachments.$inferSelect)[];
   logs: (typeof repairStatusLogs.$inferSelect)[];
   urls: Map<string, string>;
+  issues: TicketIssue[];
 }
 
 /** Explicit allow-list: never spread the ticket row (it carries tokens, signature, T&C, saleId). */
@@ -31,6 +33,7 @@ export function toTechTicket(p: TechParts): TechTicket {
     imeiOrSerial: t.imeiOrSerial,
     passcode: t.passcode,
     reportedIssue: t.reportedIssue,
+    issues: p.issues,
     diagnosticNotes: t.diagnosticNotes,
     status: t.status,
     estimatedCostSen: t.estimatedCostSen,

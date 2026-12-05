@@ -11,6 +11,8 @@ import {
   models,
   outlets,
   outletStock,
+  repairIssueCategories,
+  repairIssues,
   serializedUnits,
   shopSettings,
   stockMovements,
@@ -49,6 +51,23 @@ interface TaxonomySeed {
   brands: { name: string; sortOrder: number; models: string[] }[];
 }
 
+const PHONES_TABLETS = ["smartphones", "tablets"];
+const ALL_REPAIR = ["smartphones", "tablets", "laptops", "smartwatches"];
+
+/** Starter repair issues and the categories each applies to (no screen replacement for watches). */
+const REPAIR_ISSUE_SEEDS: { slug: string; name: string; categories: string[] }[] = [
+  { slug: "screen-crack", name: "Screen crack", categories: [...PHONES_TABLETS, "laptops"] },
+  { slug: "battery", name: "Battery replacement", categories: ALL_REPAIR },
+  { slug: "charging-port", name: "Charging port", categories: PHONES_TABLETS },
+  { slug: "water-damage", name: "Water damage", categories: ALL_REPAIR },
+  { slug: "camera", name: "Camera", categories: PHONES_TABLETS },
+  { slug: "speaker-mic", name: "Speaker or microphone", categories: [...PHONES_TABLETS, "laptops"] },
+  { slug: "back-glass", name: "Back glass", categories: ["smartphones"] },
+  { slug: "keyboard-trackpad", name: "Keyboard or trackpad", categories: ["laptops"] },
+  { slug: "software", name: "Software or data", categories: ALL_REPAIR },
+  { slug: "strap-buttons", name: "Strap or buttons", categories: ["smartwatches"] },
+];
+
 const TAXONOMY_SEEDS: TaxonomySeed[] = [
   {
     name: "Smartphones",
@@ -69,10 +88,27 @@ const TAXONOMY_SEEDS: TaxonomySeed[] = [
     brands: [{ name: "Apple", sortOrder: 1, models: ["iPad Air 5", "iPad Pro 11", "iPad 10th Gen"] }],
   },
   {
+    name: "Laptops",
+    slug: "laptops",
+    scopes: ["REPAIR"],
+    sortOrder: 3,
+    brands: [
+      { name: "Apple", sortOrder: 1, models: ["MacBook Air M2", "MacBook Pro 14"] },
+      { name: "Lenovo", sortOrder: 2, models: ["ThinkPad T14", "IdeaPad Slim 5"] },
+    ],
+  },
+  {
+    name: "Smartwatches",
+    slug: "smartwatches",
+    scopes: ["REPAIR"],
+    sortOrder: 4,
+    brands: [{ name: "Apple", sortOrder: 1, models: ["Apple Watch Series 9", "Apple Watch SE"] }],
+  },
+  {
     name: "Accessories & Protection",
     slug: "accessories-protection",
     scopes: ["POS"],
-    sortOrder: 3,
+    sortOrder: 5,
     brands: [{ name: "AfixGadget House Brand", sortOrder: 1, models: ["Universal"] }],
   },
 ];
@@ -209,6 +245,21 @@ async function seed() {
           if (!modelRow) throw new Error(`Failed to upsert model ${modelName}`);
           modelIdByName.set(`${cat.slug}/${brand.name}/${modelName}`, modelRow.id);
         }
+      }
+    }
+
+    // 4b. Repair issues, linked to categories
+    for (const [idx, issue] of REPAIR_ISSUE_SEEDS.entries()) {
+      const [issueRow] = await tx
+        .insert(repairIssues)
+        .values({ slug: issue.slug, name: issue.name, sortOrder: idx + 1, isActive: true })
+        .onConflictDoUpdate({ target: repairIssues.slug, set: { name: issue.name, sortOrder: idx + 1, isActive: true } })
+        .returning({ id: repairIssues.id });
+      if (!issueRow) throw new Error(`Failed to upsert repair issue ${issue.slug}`);
+      for (const slug of issue.categories) {
+        const categoryId = categoryIdBySlug.get(slug);
+        if (!categoryId) throw new Error(`Unknown category ${slug} for issue ${issue.slug}`);
+        await tx.insert(repairIssueCategories).values({ issueId: issueRow.id, categoryId }).onConflictDoNothing();
       }
     }
 

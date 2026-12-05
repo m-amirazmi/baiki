@@ -6,6 +6,7 @@ import {
   apiErrorSchema,
   counterTechnicianSchema,
   createRepairSchema,
+  repairStatsSchema,
   customerLookupQuerySchema,
   customerLookupResultSchema,
   idParamsSchema,
@@ -16,6 +17,7 @@ import {
   repairStatusUpdateSchema,
   type UserRole,
 } from "@baiki/shared";
+import { repairStatsForOutlet } from "./stats.service";
 import { counterCookieConfig } from "../../lib/cookies";
 import { guards } from "../../middleware/guards";
 import { addAttachment, addItem, removeItem, updateStatus, type WorkbenchActor } from "./workbench.service";
@@ -46,6 +48,11 @@ export const repairRoutes = new Elysia({ name: "repair-routes", cookie: counterC
     query: customerLookupQuerySchema,
     response: { 200: customerLookupResultSchema, 400: err, 401: err, 403: err },
     detail: { tags, summary: "Look up a repeat customer by phone (autofill)" },
+  })
+  .get("/counter/repair-stats", async ({ outletId }) => repairStatsForOutlet(outletId), {
+    counterAuth: true,
+    response: { 200: repairStatsSchema, 401: err, 403: err },
+    detail: { tags, summary: "Repair counts of the terminal outlet per category, brand and model (intake tiles)" },
   })
   .get("/counter/technicians", async ({ outletId }) => listOutletTechnicians(outletId), {
     counterAuth: true,

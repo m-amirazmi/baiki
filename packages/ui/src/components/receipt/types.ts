@@ -17,6 +17,8 @@ export interface RepairIntakeReceiptData {
   deviceLabel: string;
   imeiOrSerial?: string | null;
   reportedIssue: string;
+  /** Picked predefined issues, printed before the free-text detail. */
+  issueNames?: string[];
   estimatedCostSen: number;
   depositPaidSen: number;
   /** Full URL encoded in the QR, e.g. `${VITE_TRACKER_URL}/r/${trackingToken}`. */

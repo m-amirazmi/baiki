@@ -23,6 +23,8 @@ export const msIntake: Record<keyof typeof enIntake, string> = {
   "intake.otherModelHint": "Tiada dalam senarai",
   "intake.modelName": "Nama model",
   "intake.reportedIssue": "Masalah yang dilaporkan",
+  "intake.issuesLabel": "Masalah (pilih semua yang berkaitan)",
+  "intake.issueDetailOptional": "Butiran lain (pilihan)",
   "intake.issuePlaceholder": "Skrin retak, bateri cepat habis, tidak mengecas...",
   "intake.imeiOptional": "IMEI / nombor siri (pilihan)",
   "intake.passcodeOptional": "Kod laluan (pilihan)",

@@ -83,6 +83,7 @@ export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: Intak
             deviceLabel: receipt.deviceLabel,
             imeiOrSerial: receipt.imeiOrSerial,
             reportedIssue: receipt.reportedIssue,
+            issueNames: receipt.issueNames ?? [],
             estimatedCostSen: receipt.estimatedCostSen,
             depositPaidSen: receipt.depositPaidSen,
             trackingUrl,

@@ -1,5 +1,5 @@
 import { LockIcon } from "lucide-react";
-import type { TechTicket } from "@baiki/shared";
+import { formatIssueSummary, type TechTicket } from "@baiki/shared";
 import { Button, useT } from "@baiki/ui";
 import { useTechActions } from "../lib/use-tech-actions";
 import { StatusTimeline } from "./status-timeline";
@@ -38,7 +38,7 @@ export function TechTicketWorkbench({ techToken, ticket, onLock }: Props) {
             </>
           ) : null}
           <dt className="mt-2 text-muted-foreground">{t("common.issue")}</dt>
-          <dd className="whitespace-pre-wrap">{ticket.reportedIssue}</dd>
+          <dd className="whitespace-pre-wrap">{formatIssueSummary(ticket.issues.map((i) => i.name), ticket.reportedIssue)}</dd>
         </dl>
         {ticket.editable ? null : <p className="text-sm text-muted-foreground">{t("tech.readOnly")}</p>}
       </section>

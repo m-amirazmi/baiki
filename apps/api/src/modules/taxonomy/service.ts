@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@baiki/db";
-import { brands, categories, categoryScopes, models } from "@baiki/db/schema";
+import { brands, categories, categoryScopes, models, repairIssueCategories, repairIssues } from "@baiki/db/schema";
 import type {
   CategoryTree,
   CreateBrandInput,
@@ -55,7 +55,12 @@ async function loadTree(opts: { scope?: TaxonomyScope; activeOnly: boolean }): P
           .select()
           .from(models)
           .where(opts.activeOnly ? and(inArray(models.brandId, brandIds), eq(models.isActive, true)) : inArray(models.brandId, brandIds));
-  return buildTree(cats, scopeRows, brandRows, modelRows);
+  const issueRows = await db
+    .select()
+    .from(repairIssues)
+    .where(opts.activeOnly ? eq(repairIssues.isActive, true) : undefined);
+  const issueLinks = await db.select().from(repairIssueCategories).where(inArray(repairIssueCategories.categoryId, ids));
+  return buildTree(cats, scopeRows, brandRows, modelRows, issueRows, issueLinks);
 }
 
 export const listCategoryTree = (scope: TaxonomyScope) => loadTree({ scope, activeOnly: true });

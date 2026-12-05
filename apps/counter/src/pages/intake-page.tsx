@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button, PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
-import { formatSen, generateRepairToken } from "@baiki/shared";
+import { formatIssueSummary, formatSen, generateRepairToken } from "@baiki/shared";
 import { BrandModelStep } from "../components/intake/brand-model-step";
 import { CustomerStep } from "../components/intake/customer-step";
 import { DeviceTypeStep } from "../components/intake/device-type-step";
@@ -17,6 +17,7 @@ import {
   EMPTY_DRAFT,
   INTAKE_STEPS,
   isStepComplete,
+  issueNames,
   type IntakeDraft,
 } from "../lib/intake-draft";
 import { enqueueIntake, processOutbox } from "../lib/outbox";
@@ -70,6 +71,7 @@ export function IntakePage() {
         deviceLabel: payload.deviceLabel,
         imeiOrSerial: payload.imeiOrSerial ?? null,
         reportedIssue: payload.reportedIssue,
+        issueNames: issueNames(tree, draft),
         estimatedCostSen: payload.estimatedCostSen,
         depositPaidSen: payload.depositPaidSen,
         tncSnapshot: shop.data.tncContent,
@@ -98,7 +100,7 @@ export function IntakePage() {
 
   const rows = [
     { label: t("common.device"), value: label || "-" },
-    { label: t("common.issue"), value: draft.reportedIssue.trim() || "-" },
+    { label: t("common.issue"), value: formatIssueSummary(issueNames(tree, draft), draft.reportedIssue) || "-" },
     { label: t("common.customer"), value: draft.customerName.trim() || "-" },
     { label: t("common.estimate"), value: formatSen(draft.estimatedCostSen), mono: true },
     { label: t("common.deposit"), value: formatSen(draft.depositPaidSen), mono: true },
@@ -111,7 +113,7 @@ export function IntakePage() {
       case 1:
         return <BrandModelStep tree={tree} draft={draft} onChange={patch} />;
       case 2:
-        return <IssueStep draft={draft} onChange={patch} />;
+        return <IssueStep tree={tree} draft={draft} onChange={patch} />;
       case 3:
         return <CustomerStep draft={draft} onChange={patch} />;
       case 4:
@@ -119,7 +121,7 @@ export function IntakePage() {
           <TermsSignatureStep draft={draft} onChange={patch} technicians={techs} tncContent={shop.data?.tncContent ?? null} />
         );
       default:
-        return <SummaryStep draft={draft} deviceLabel={label} techName={tech?.name ?? null} />;
+        return <SummaryStep draft={draft} deviceLabel={label} issueNames={issueNames(tree, draft)} techName={tech?.name ?? null} />;
     }
   };
 

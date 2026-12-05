@@ -19,6 +19,7 @@ export const techTicketSchema = z.object({
   imeiOrSerial: z.string().nullable(),
   passcode: z.string().nullable(),
   reportedIssue: z.string(),
+  issues: z.array(z.object({ slug: z.string(), name: z.string() })),
   diagnosticNotes: z.string().nullable(),
   status: repairStatusSchema,
   estimatedCostSen: senSchema,

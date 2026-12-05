@@ -35,6 +35,8 @@ export interface IntakeReceiptSnapshot {
   deviceLabel: string;
   imeiOrSerial: string | null;
   reportedIssue: string;
+  /** Picked predefined issues; missing on snapshots saved before issues existed. */
+  issueNames?: string[];
   estimatedCostSen: number;
   depositPaidSen: number;
   tncSnapshot: string;

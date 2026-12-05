@@ -1,20 +1,21 @@
-import { formatSen } from "@baiki/shared";
+import { formatIssueSummary, formatSen } from "@baiki/shared";
 import { useT } from "@baiki/ui";
 import type { IntakeDraft } from "../../lib/intake-draft";
 
 interface SummaryStepProps {
   draft: IntakeDraft;
   deviceLabel: string;
+  issueNames: string[];
   techName: string | null;
 }
 
 /** Final read-through before CREATE TICKET. The side panel shows the same numbers. */
-export function SummaryStep({ draft, deviceLabel, techName }: SummaryStepProps) {
+export function SummaryStep({ draft, deviceLabel, issueNames, techName }: SummaryStepProps) {
   const { t } = useT();
   const rows: [string, string][] = [
     [t("common.device"), deviceLabel],
     [t("common.imei"), draft.imei.trim() || "-"],
-    [t("common.issue"), draft.reportedIssue.trim()],
+    [t("common.issue"), formatIssueSummary(issueNames, draft.reportedIssue)],
     [t("common.customer"), t("intake.customerWithPhone", { name: draft.customerName.trim(), phone: draft.phone })],
     [t("common.technician"), techName ?? t("common.unassigned")],
     [t("common.estimate"), formatSen(draft.estimatedCostSen)],

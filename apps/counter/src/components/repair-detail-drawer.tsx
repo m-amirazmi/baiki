@@ -12,7 +12,7 @@ import {
   useT,
 } from "@baiki/ui";
 import { MessageCircleIcon } from "lucide-react";
-import { formatSen } from "@baiki/shared";
+import { formatIssueSummary, formatSen } from "@baiki/shared";
 import { api } from "../lib/api";
 import { unwrap } from "../lib/api-error";
 import { formatDateTime } from "../lib/format";
@@ -59,7 +59,7 @@ export function RepairDetailDrawer({ repairId, onClose, onHandoff }: RepairDetai
               {[
                 [t("common.customer"), t("intake.customerWithPhone", { name: repair.customerName, phone: repair.customerPhone })],
                 [t("common.imei"), repair.imeiOrSerial ?? "-"],
-                [t("common.issue"), repair.reportedIssue],
+                [t("common.issue"), formatIssueSummary(repair.issues.map((i) => i.name), repair.reportedIssue)],
                 [t("repairs.diagnosticNotes"), repair.diagnosticNotes ?? "-"],
                 [t("common.estimate"), formatSen(repair.estimatedCostSen)],
                 [t("common.deposit"), formatSen(repair.depositPaidSen)],

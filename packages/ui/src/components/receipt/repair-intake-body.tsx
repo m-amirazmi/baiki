@@ -1,5 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
-import { formatSen } from "@baiki/shared";
+import { formatIssueSummary, formatSen } from "@baiki/shared";
 import { useT } from "../../providers/i18n-provider";
 import { ReceiptRow, ReceiptRule } from "./receipt-row";
 import type { RepairIntakeReceiptData } from "./types";
@@ -15,7 +15,7 @@ export function RepairIntakeBody({ data }: { data: RepairIntakeReceiptData }) {
       <ReceiptRow label={t("receipt.phone")} value={data.customerPhone} />
       <ReceiptRow label={t("receipt.device")} value={data.deviceLabel} />
       {data.imeiOrSerial ? <ReceiptRow label={t("receipt.imei")} value={data.imeiOrSerial} /> : null}
-      <p className="mt-1">{t("receipt.issue", { issue: data.reportedIssue })}</p>
+      <p className="mt-1">{t("receipt.issue", { issue: formatIssueSummary(data.issueNames ?? [], data.reportedIssue) })}</p>
       <ReceiptRule />
       <ReceiptRow label={t("receipt.estimate")} value={formatSen(data.estimatedCostSen)} />
       <ReceiptRow label={t("receipt.deposit")} value={formatSen(data.depositPaidSen)} />

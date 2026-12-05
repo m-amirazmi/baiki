@@ -7,6 +7,9 @@ import {
   createBrandSchema,
   createCategorySchema,
   createModelSchema,
+  createRepairIssueSchema,
+  repairIssueSchema,
+  updateRepairIssueSchema,
   idParamsSchema,
   modelSchema,
   scopeParamsSchema,
@@ -29,6 +32,7 @@ import {
   updateCategory,
   updateModel,
 } from "./service";
+import { createRepairIssue, listRepairIssues, updateRepairIssue } from "./issues.service";
 
 const tags = ["Taxonomy"];
 const err = apiErrorSchema;
@@ -46,6 +50,24 @@ export const taxonomyRoutes = new Elysia({ prefix: "/taxonomy", name: "taxonomy-
     adminAuth,
     response: { 200: z.array(categoryTreeSchema), 401: err, 403: err },
     detail: { tags, summary: "All categories including inactive (admin)" },
+  })
+  .get("/admin/issues", async () => listRepairIssues(), {
+    adminAuth,
+    response: { 200: z.array(repairIssueSchema), 401: err, 403: err },
+    detail: { tags, summary: "All predefined repair issues with their categories (admin)" },
+  })
+  .post("/issues", async ({ body, status }) => status(201, await createRepairIssue(body)), {
+    adminAuth,
+    body: createRepairIssueSchema,
+    response: { 201: repairIssueSchema, ...writeErrors },
+    detail: { tags, summary: "Create a predefined repair issue linked to categories" },
+  })
+  .patch("/issues/:id", async ({ params, body, status }) => status(200, await updateRepairIssue(params.id, body)), {
+    adminAuth,
+    params: idParamsSchema,
+    body: updateRepairIssueSchema,
+    response: { 200: repairIssueSchema, ...writeErrors },
+    detail: { tags, summary: "Update a repair issue; categoryIds replaces its category links" },
   })
   .post("/categories", async ({ body, status }) => status(201, await createCategory(body)), {
     adminAuth,
