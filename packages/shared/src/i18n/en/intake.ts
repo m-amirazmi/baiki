@@ -70,7 +70,7 @@ export const enIntake = {
   "intake.boughtHere": "Bought here · {date}",
   "intake.lastRepair": "Last repair {date}",
   "intake.imeiTail": "IMEI …{tail}",
-  "intake.underWarranty": "Under warranty until {date}",
+  "intake.underWarranty": "Warranty: {date}",
   "intake.reworkChoiceTitle": "Warranty rework?",
   "intake.reworkChoiceDescription": "{device} was repaired on {ticket} and is still under warranty until {date}.",
   "intake.reworkOption": "Warranty rework of {ticket}",
