@@ -44,6 +44,7 @@ export function RepairPhotoGallery({ attachments }: { attachments: Photo[] }) {
 function PhotoThumb({ photo, label, onOpen }: { photo: Photo; label: string; onOpen: (p: Photo) => void }) {
   return (
     <Button
+      data-slot="photo-thumb"
       type="button"
       variant="ghost"
       aria-label={label}

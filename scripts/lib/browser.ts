@@ -39,21 +39,30 @@ export interface ControlIssue {
   height: number;
 }
 
-export async function newContext(browser: Browser, theme: string, viewport: Viewport, state?: string) {
+/** Theme storage key per app (each app's ThemeProvider `storageKey`). */
+export const THEME_KEYS = { counter: "baiki-counter-theme", admin: "baiki-admin-theme", tracker: "baiki-tracker-theme" } as const;
+
+export async function newContext(
+  browser: Browser,
+  theme: string,
+  viewport: Viewport,
+  state?: string,
+  themeKey: string = THEME_KEYS.counter,
+) {
   const context = await browser.newContext({ viewport, storageState: state, deviceScaleFactor: 1 });
-  await context.addInitScript(([th, loc]) => {
-    window.localStorage.setItem("baiki-counter-theme", th);
+  await context.addInitScript(([th, loc, key]) => {
+    window.localStorage.setItem(key, th);
     // Seed only: the E2E locale-toggle step must be able to change it and survive a reload.
     if (!window.localStorage.getItem("baiki-locale")) window.localStorage.setItem("baiki-locale", loc);
-  }, [theme, LOCALE]);
+  }, [theme, LOCALE, themeKey]);
   return context;
 }
 
-/** Measures buttons, inputs, select triggers and comboboxes. xl CTAs (56px) are the allowed exception. */
+/** Measures buttons, inputs, select triggers and comboboxes. xl CTAs (56px), PinPad keys (>= 64px) and photo thumbnails are the allowed exceptions. */
 export async function measureControls(page: Page, where: string): Promise<ControlIssue[]> {
   const found = await page.evaluate(() => {
     const nodes = document.querySelectorAll<HTMLElement>(
-      'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), [role=combobox], [data-slot="select-trigger"]',
+      'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), [role=combobox], [data-slot="select-trigger"]',
     );
     return [...nodes]
       .filter((el) => el.offsetParent !== null && el.getAttribute("role") !== "checkbox" && el.getAttribute("role") !== "radio")
@@ -61,13 +70,17 @@ export async function measureControls(page: Page, where: string): Promise<Contro
         tag: el.tagName.toLowerCase(),
         slot: el.getAttribute("data-slot"),
         xl: el.classList.contains("h-14"),
+        // PinPad keys (>= 64px) and photo thumbnails (image tiles) are deliberately larger than a control.
+        exempt:
+          (el.getAttribute("data-slot") === "pin-key" && el.getBoundingClientRect().height >= 64) ||
+          (el.getAttribute("data-slot") === "photo-thumb" && el.getBoundingClientRect().height >= 48),
         text: (el.innerText || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "").trim().slice(0, 40),
         height: Math.round(el.getBoundingClientRect().height),
       }));
   });
   return found
-    .filter((c) => c.height !== 48 && !(c.xl && c.height === 56))
-    .map(({ xl: _xl, ...c }) => ({ where, ...c }));
+    .filter((c) => c.height !== 48 && !(c.xl && c.height === 56) && !c.exempt)
+    .map(({ xl: _xl, exempt: _exempt, ...c }) => ({ where, ...c }));
 }
 
 /** Distinct background colours of every visible field surface; the design system allows exactly one. */
