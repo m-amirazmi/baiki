@@ -1,0 +1,70 @@
+# Production stack. Usage (see docs/deployment.md):
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "false"
+      # Browser PUT/GET from the SPAs (verify the variable name against your RustFS release).
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${COUNTER_ORIGIN},${TRACKER_ORIGIN},${ADMIN_ORIGIN}
+    volumes:
+      - rustfs_data:/data
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+
+  caddy:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_TRACKER_URL: ${VITE_TRACKER_URL}
+        VITE_STORAGE_PUBLIC_URL: ${VITE_STORAGE_PUBLIC_URL}
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - rustfs
+
+volumes:
+  pgdata:
+  rustfs_data:
+  caddy_data:
+  caddy_config:
