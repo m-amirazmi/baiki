@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, like, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import {
   customers,
@@ -7,9 +7,13 @@ import {
   repairStatusLogs,
   repairTickets,
   shopSettings,
+  users,
 } from "@baiki/db/schema";
 import {
+  generateRepairToken,
   normalizeMyPhone,
+  TRACKING_TOKEN_CONFLICT,
+  type CounterTechnicianDto,
   type CreateRepairInput,
   type CustomerDto,
   type RepairDetail,
@@ -18,6 +22,7 @@ import {
 } from "@baiki/shared";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { HttpError } from "../../lib/errors";
+import { monthPrefix, nextSequenceNumber } from "../../lib/sequence";
 import { escapeLike } from "../inventory/search";
 import { toDetail, toListItem } from "./mapper";
 import { loadParts } from "./parts";
@@ -28,26 +33,11 @@ export interface RepairActor {
   outletId: string;
 }
 
-const randomToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-
 /** `R-YYMM-` prefix (UTC). */
-export function ticketPrefix(now: Date = new Date()): string {
-  const yy = String(now.getUTCFullYear() % 100).padStart(2, "0");
-  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return `R-${yy}${mm}-`;
-}
+export const ticketPrefix = (now: Date = new Date()): string => monthPrefix("R", now);
 
-async function nextTicketNumber(tx: DbTx): Promise<string> {
-  const prefix = ticketPrefix();
-  // Serialise number allocation per month; released on commit.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prefix}))`);
-  const [row] = await tx
-    .select({ max: sql<string | null>`max(${repairTickets.ticketNumber})` })
-    .from(repairTickets)
-    .where(like(repairTickets.ticketNumber, `${prefix}%`));
-  const last = row?.max ? Number.parseInt(row.max.slice(prefix.length), 10) : 0;
-  return `${prefix}${String(last + 1).padStart(4, "0")}`;
-}
+const nextTicketNumber = (tx: DbTx): Promise<string> =>
+  nextSequenceNumber(tx, repairTickets.ticketNumber, repairTickets, ticketPrefix());
 
 export async function lookupCustomer(phone: string): Promise<CustomerDto | null> {
   const [c] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
@@ -89,7 +79,25 @@ async function findByMutationId(clientMutationId: string, actor: RepairActor): P
   return getRepairDetail(existing.id, actor);
 }
 
+async function assertAssignableTech(tx: DbTx, techId: string, outletId: string): Promise<void> {
+  const [tech] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, techId), eq(users.outletId, outletId), eq(users.status, "ACTIVE"), eq(users.role, "TECHNICIAN")))
+    .limit(1);
+  if (!tech) throw new HttpError(400, "INVALID_TECHNICIAN", "Technician must be an active technician of this outlet");
+}
+
+export async function listOutletTechnicians(outletId: string): Promise<CounterTechnicianDto[]> {
+  return db
+    .select({ id: users.id, name: users.name, role: users.role, phone: users.phone })
+    .from(users)
+    .where(and(eq(users.outletId, outletId), eq(users.status, "ACTIVE"), eq(users.role, "TECHNICIAN")))
+    .orderBy(users.name);
+}
+
 async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInput): Promise<string> {
+  if (input.assignedTechId) await assertAssignableTech(tx, input.assignedTechId, actor.outletId);
   const [settings] = await tx.select({ tnc: shopSettings.tncContent }).from(shopSettings).limit(1);
   const [customer] = await tx
     .insert(customers)
@@ -106,14 +114,15 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
       customerId: customer.id,
       brandId: input.brandId ?? null,
       modelId: input.modelId ?? null,
+      assignedTechId: input.assignedTechId ?? null,
       deviceLabel: input.deviceLabel,
       imeiOrSerial: input.imeiOrSerial ?? null,
       passcode: input.passcode ?? null,
       reportedIssue: input.reportedIssue,
       estimatedCostSen: input.estimatedCostSen,
       depositPaidSen: input.depositPaidSen,
-      trackingToken: randomToken(),
-      techToken: randomToken(),
+      trackingToken: input.trackingToken ?? generateRepairToken(),
+      techToken: generateRepairToken(),
       intakeById: actor.staffId,
       customerSignature: input.customerSignature,
       signedAt: new Date(input.signedAt),
@@ -137,19 +146,36 @@ async function insertRepair(tx: DbTx, actor: RepairActor, input: CreateRepairInp
   return ticket.id;
 }
 
+/** Server-generated tracking tokens that race on the unique index are retried once with a fresh token. */
+async function insertWithServerTokenRetry(actor: RepairActor, input: CreateRepairInput): Promise<string> {
+  try {
+    return await db.transaction((tx) => insertRepair(tx, actor, input));
+  } catch (err) {
+    if (input.trackingToken || !isUniqueViolation(err, "repair_tickets_tracking_token_unique")) throw err;
+    return db.transaction((tx) => insertRepair(tx, actor, input));
+  }
+}
+
 export async function createRepair(actor: RepairActor, input: CreateRepairInput): Promise<CreateResult> {
   if (input.clientMutationId) {
     const prior = await findByMutationId(input.clientMutationId, actor);
     if (prior) return { repair: prior, created: false };
   }
   try {
-    const id = await db.transaction((tx) => insertRepair(tx, actor, input));
+    const id = await insertWithServerTokenRetry(actor, input);
     return { repair: await getRepairDetail(id, actor), created: true };
   } catch (err) {
-    // Concurrent replay of the same clientMutationId lost the race on the unique index.
-    if (input.clientMutationId && isUniqueViolation(err, "repair_tickets_client_mutation_id_unique")) {
-      const prior = await findByMutationId(input.clientMutationId, actor);
-      if (prior) return { repair: prior, created: false };
+    const mutationRace = isUniqueViolation(err, "repair_tickets_client_mutation_id_unique");
+    const tokenRace = isUniqueViolation(err, "repair_tickets_tracking_token_unique");
+    if (mutationRace || tokenRace) {
+      // A concurrent replay of the same clientMutationId won the race: return its ticket.
+      if (input.clientMutationId) {
+        const prior = await findByMutationId(input.clientMutationId, actor);
+        if (prior) return { repair: prior, created: false };
+      }
+      if (tokenRace && input.trackingToken) {
+        throw new HttpError(409, TRACKING_TOKEN_CONFLICT, "Tracking token already in use");
+      }
     }
     throw err;
   }

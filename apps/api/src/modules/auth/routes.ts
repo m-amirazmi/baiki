@@ -2,6 +2,8 @@ import { Elysia } from "elysia";
 import {
   apiErrorSchema,
   authMeSchema,
+  managerApprovalSchema,
+  managerPinVerifySchema,
   okSchema,
   pinUnlockResponseSchema,
   pinUnlockSchema,
@@ -21,12 +23,15 @@ import {
 import { counterOrigins } from "../../lib/env";
 import { HttpError } from "../../lib/errors";
 import { assertOrigin, getClientIp } from "../../lib/request";
+import { guards } from "../../middleware/guards";
+import { approveWithManagerPin } from "./manager-approval";
 import { resolveStaff, unlockWithPin } from "./pin.service";
 import { bindTerminal, resolveTerminal, toTerminalState } from "./terminal.service";
 
 const tags = ["Counter Auth"];
 
 export const authRoutes = new Elysia({ prefix: "/api/auth", cookie: counterCookieConfig, name: "auth-routes" })
+  .use(guards)
   .post(
     "/terminal/bind",
     async ({ body, cookie, request, server, status }) => {
@@ -107,5 +112,21 @@ export const authRoutes = new Elysia({ prefix: "/api/auth", cookie: counterCooki
     {
       response: { 200: authMeSchema },
       detail: { tags, summary: "Current terminal binding and active staff" },
+    },
+  )
+  .post(
+    "/manager-pin/verify",
+    async ({ body, outletId, status }) => status(200, await approveWithManagerPin(outletId, body.pin)),
+    {
+      counterAuth: true,
+      body: managerPinVerifySchema,
+      response: {
+        200: managerApprovalSchema,
+        400: apiErrorSchema,
+        401: apiErrorSchema,
+        403: apiErrorSchema,
+        429: apiErrorSchema,
+      },
+      detail: { tags, summary: "Verify a manager/owner PIN for the terminal outlet (discount approval)" },
     },
   );

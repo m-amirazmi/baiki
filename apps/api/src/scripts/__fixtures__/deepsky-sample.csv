@@ -1,0 +1,6 @@
+SKU,Barcode,Item Name,Category,Cost Price,Selling Price,Qty,Type
+IP15-CASE-BLK,8801234500011,"Case, iPhone 15 (Black)",Accessories,RM 8.50,"RM 25.00",12,Retail
+USB-C-1M,8801234500028,USB-C Cable 1m,Accessories,3.2,12.9,40,Retail
+LCD-SAM-A54,,Samsung A54 LCD Assembly,Parts,"RM 1,120.00","RM 1,350.50",4,Part
+SVC-SCREEN-LABOUR,,Screen Replacement Labour,,0,80,,Service
+BAD-PRICE,,Broken Row,Accessories,abc,10,1,Retail

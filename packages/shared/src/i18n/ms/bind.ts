@@ -1,0 +1,27 @@
+import type { enBind } from "../en/bind";
+
+export const msBind: Record<keyof typeof enBind, string> = {
+  "bind.eyebrow": "Sistem kaunter • Baiki POS",
+  "bind.titleLine1": "Ikat",
+  "bind.titleLine2": "kaunter ini",
+  "bind.subtitle": "Pautkan peranti ini kepada satu cawangan AfixGadget. Staf kemudian bertukar syif dengan PIN 4 digit.",
+  "bind.terminalStatus": "Status terminal",
+  "bind.terminalActive": "Terminal aktif",
+  "bind.activationRequired": "Pengaktifan diperlukan",
+  "bind.branch": "Cawangan",
+  "bind.notSelected": "Belum dipilih",
+  "bind.registeredBranches": "Cawangan berdaftar",
+  "bind.ownerSignIn": "Log masuk pemilik",
+  "bind.ownerSignInHint": "Log masuk sekali sebagai pemilik untuk mengikat peranti ini kepada satu cawangan.",
+  "bind.email": "E-mel",
+  "bind.password": "Kata laluan",
+  "bind.bindDevice": "Ikat peranti ini",
+  "bind.terminalName": "Nama terminal",
+  "bind.selectBranch": "Pilih cawangan",
+  "bind.tickToBind": "Tandakan “Ikat peranti ini” untuk memilih cawangan bagi kaunter ini.",
+  "bind.offline": "Mengikat terminal memerlukan sambungan rangkaian.",
+  "bind.submit": "Log masuk & ikat terminal",
+  "bind.branchesUnavailable": "Cawangan tidak dapat dimuatkan. Sambung ke rangkaian untuk mengikat terminal ini.",
+  "bind.version": "Kaunter Baiki v0.0.0",
+  "bind.submitHint": "[Enter] hantar",
+};

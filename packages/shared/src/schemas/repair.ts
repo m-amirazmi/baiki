@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { ATTACHMENT_STAGES, REPAIR_LINE_TYPES, REPAIR_STATUSES } from "../enums";
+import { ATTACHMENT_STAGES, REPAIR_LINE_TYPES, REPAIR_STATUSES, USER_ROLES } from "../enums";
 import {
   clientMutationIdSchema,
   isoDateTimeSchema,
@@ -11,6 +11,7 @@ import {
   senSchema,
   uuidSchema,
 } from "./common";
+import { clientTrackingTokenSchema, REPAIR_TOKEN_REGEX } from "../tokens";
 
 export const repairStatusSchema = z.enum(REPAIR_STATUSES);
 export const attachmentStageSchema = z.enum(ATTACHMENT_STAGES);
@@ -20,12 +21,16 @@ const SIGNATURE_MAX_CHARS = 270_000;
 
 export const createRepairSchema = z.object({
   clientMutationId: clientMutationIdSchema.optional(),
+  /** Client-generated tracking token so an offline receipt QR is already final. */
+  trackingToken: clientTrackingTokenSchema.optional(),
   customer: z.object({
     name: z.string().trim().min(1),
     phone: myPhoneSchema,
   }),
   brandId: uuidSchema.nullable().optional(),
   modelId: uuidSchema.nullable().optional(),
+  /** Optional technician (same outlet) pre-assigned at intake. */
+  assignedTechId: uuidSchema.nullable().optional(),
   deviceLabel: z.string().trim().min(1),
   imeiOrSerial: nullableTrimmed.optional(),
   passcode: nullableTrimmed.optional(),
@@ -51,7 +56,7 @@ export const repairListQuerySchema = paginationQuerySchema.extend({
 });
 export type RepairListQuery = z.infer<typeof repairListQuerySchema>;
 
-export const REPAIR_TOKEN_REGEX = /^[A-Za-z0-9_-]{32}$/;
+export { REPAIR_TOKEN_REGEX };
 export const trackingTokenParamsSchema = z.object({ trackingToken: z.string().regex(REPAIR_TOKEN_REGEX) });
 export const repairLineParamsSchema = z.object({ id: uuidSchema, lineId: uuidSchema });
 
@@ -212,3 +217,12 @@ export const repairDetailSchema = repairListItemSchema.extend({
   ),
 });
 export type RepairDetail = z.infer<typeof repairDetailSchema>;
+
+/** Counter-facing technician picker entry (intake Tech step, WhatsApp handoff). */
+export const counterTechnicianSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  role: z.enum(USER_ROLES),
+  phone: z.string().nullable(),
+});
+export type CounterTechnicianDto = z.infer<typeof counterTechnicianSchema>;

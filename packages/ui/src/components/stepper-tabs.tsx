@@ -1,0 +1,56 @@
+import { useEffect, useRef } from "react";
+import { CheckIcon } from "lucide-react";
+import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
+
+export interface StepperStep {
+  key: string;
+  label: string;
+}
+
+export interface StepperTabsProps {
+  steps: StepperStep[];
+  /** Zero-based index of the current step. */
+  current: number;
+  onStepClick?: (index: number) => void;
+  className?: string;
+}
+
+/** Numbered step boxes: current (accent), complete (check), upcoming (muted). */
+export function StepperTabs({ steps, current, onStepClick, className }: StepperTabsProps) {
+  const { t } = useT();
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    listRef.current?.children[current]?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [current]);
+
+  return (
+    <ol ref={listRef} className={cn("flex gap-2 overflow-x-auto", className)} aria-label={t("nav.stepOf", { current: current + 1, total: steps.length })}>
+      {steps.map((step, index) => {
+        const complete = index < current;
+        const isCurrent = index === current;
+        return (
+          <li key={step.key} className="shrink-0 grow xl:grow-0">
+            <button
+              type="button"
+              aria-current={isCurrent ? "step" : undefined}
+              disabled={!onStepClick || index > current}
+              onClick={() => onStepClick?.(index)}
+              className={cn(
+                "flex h-(--control-h) w-full select-none items-center gap-3 border px-3 text-sm font-semibold uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:cursor-default",
+                isCurrent && "border-ring bg-accent text-accent-foreground",
+                complete && "bg-card text-foreground",
+                !isCurrent && !complete && "bg-muted text-muted-foreground",
+              )}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center border font-mono text-xs">
+                {complete ? <CheckIcon className="size-4" /> : index + 1}
+              </span>
+              <span className="whitespace-nowrap">{step.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -8,6 +8,7 @@
     "build": "tsr generate && tsc -b && vite build",
     "typecheck": "tsr generate && tsc -b",
     "lint": "oxlint -c ../../.oxlintrc.json src",
+    "test": "bun test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -16,10 +17,15 @@
     "@baiki/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "lucide-react": "^1.87.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.108.4",
     "@tanstack/react-router-devtools": "^1.167.4",
     "@tanstack/router-cli": "^1.168.1",
@@ -29,7 +35,9 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.96.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

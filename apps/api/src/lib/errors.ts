@@ -7,6 +7,7 @@ export interface HttpErrorExtra {
   retryAfterSeconds?: number;
   remainingAttempts?: number;
   available?: number;
+  totalSen?: number;
   conflicts?: string[];
 }
 
@@ -32,7 +33,7 @@ export class HttpError extends Error {
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", "cache-control": "no-store", ...headers },
   });
 }
 

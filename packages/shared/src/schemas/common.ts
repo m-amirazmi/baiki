@@ -58,6 +58,7 @@ export const apiErrorSchema = z.object({
     retryAfterSeconds: z.number().optional(),
     remainingAttempts: z.number().optional(),
     available: z.number().int().optional(),
+    totalSen: z.number().int().optional(),
     conflicts: z.array(z.string()).optional(),
     issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   }),

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@baiki/ui/components",
+    "utils": "@baiki/ui/lib/utils",
+    "ui": "@baiki/ui/components/ui",
+    "lib": "@baiki/ui/lib",
+    "hooks": "@baiki/ui/hooks"
+  }
+}

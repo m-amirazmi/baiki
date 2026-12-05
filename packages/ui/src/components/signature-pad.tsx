@@ -1,0 +1,138 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { EraserIcon } from "lucide-react";
+import { cn } from "../lib/utils";
+import { useT } from "../providers/i18n-provider";
+import { Button } from "./ui/button";
+
+export interface SignaturePadProps {
+  /** Base64 PNG data URL after each stroke, or null after Clear. */
+  onChange: (dataUrl: string | null) => void;
+  clearLabel?: string;
+  ariaLabel?: string;
+  className?: string;
+}
+
+/** Strokes are stored normalised (0..1) so a resize redraws the signature instead of losing or stretching it. */
+type Point = { x: number; y: number };
+
+/** The exported PNG is always black ink on white paper so it prints correctly in any theme. */
+const PAPER = "#ffffff";
+const INK = "#000000";
+
+export function SignaturePad({ onChange, clearLabel, ariaLabel, className }: SignaturePadProps) {
+  const { t } = useT();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const strokes = useRef<Point[][]>([]);
+  const drawing = useRef(false);
+  const [signed, setSigned] = useState(false);
+
+  /** Sizes the bitmap to CSS size x devicePixelRatio, paints the paper and replays every stroke. */
+  const redraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const { width, height } = canvas.getBoundingClientRect();
+    if (width === 0 || height === 0) return;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const stroke of strokes.current) {
+      const [first, ...rest] = stroke;
+      if (!first) continue;
+      if (rest.length === 0) {
+        ctx.beginPath();
+        ctx.arc(first.x * width, first.y * height, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(first.x * width, first.y * height);
+      for (const p of rest) ctx.lineTo(p.x * width, p.y * height);
+      ctx.stroke();
+    }
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(redraw);
+    observer.observe(canvas);
+    redraw();
+    return () => observer.disconnect();
+  }, [redraw]);
+
+  const point = (event: PointerEvent<HTMLCanvasElement>): Point => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  };
+
+  const start = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drawing.current = true;
+    strokes.current.push([point(event)]);
+    redraw();
+  };
+
+  const move = (event: PointerEvent<HTMLCanvasElement>) => {
+    const stroke = strokes.current.at(-1);
+    if (!drawing.current || !stroke) return;
+    const next = point(event);
+    stroke.push(next);
+    // Draw only the new segment; a full redraw per move would lag on large canvases.
+    const ctx = event.currentTarget.getContext("2d");
+    const { width, height } = event.currentTarget.getBoundingClientRect();
+    const prev = stroke.at(-2);
+    if (!ctx || !prev) return;
+    ctx.beginPath();
+    ctx.moveTo(prev.x * width, prev.y * height);
+    ctx.lineTo(next.x * width, next.y * height);
+    ctx.stroke();
+  };
+
+  const end = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current) return;
+    drawing.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setSigned(true);
+    onChange(event.currentTarget.toDataURL("image/png"));
+  };
+
+  const clear = () => {
+    strokes.current = [];
+    drawing.current = false;
+    redraw();
+    setSigned(false);
+    onChange(null);
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <canvas
+        ref={canvasRef}
+        aria-label={ariaLabel ?? t("signature.label")}
+        data-signed={signed ? "true" : "false"}
+        className="h-48 w-full touch-none border border-input"
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      />
+      <Button type="button" variant="outline" onClick={clear} disabled={!signed} className="self-end">
+        <EraserIcon />
+        {clearLabel ?? t("signature.clear")}
+      </Button>
+    </div>
+  );
+}

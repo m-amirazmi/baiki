@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { Button, Input, PageHeader, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useOnlineStatus, useT } from "@baiki/ui";
+import { SALE_STATUSES, type SaleStatus } from "@baiki/shared";
+import { OfflineNotice } from "../components/offline-notice";
+import { PendingSalesList } from "../components/sales/pending-sales-list";
+import { SaleDetailDrawer } from "../components/sales/sale-detail-drawer";
+import { SalesHistoryTable } from "../components/sales/sales-history-table";
+import { api } from "../lib/api";
+import { unwrap } from "../lib/api-error";
+import { useSession } from "../lib/session-context";
+
+const PAGE_SIZE = 20;
+
+export function SalesPage() {
+  const { t } = useT();
+  const online = useOnlineStatus();
+  const queryClient = useQueryClient();
+  const { terminal, staff } = useSession();
+  const [status, setStatus] = useState<SaleStatus | "ALL">("ALL");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const term = search.trim();
+
+  const list = useQuery({
+    queryKey: ["sales", "list", { status, term, page, outletId: terminal.outlet.id }],
+    queryFn: () =>
+      unwrap(
+        api.sales.get({
+          query: {
+            page,
+            pageSize: PAGE_SIZE,
+            ...(staff.role === "OWNER" ? {} : { outletId: terminal.outlet.id }),
+            ...(status === "ALL" ? {} : { status }),
+            ...(term === "" ? {} : { search: term }),
+          },
+        }),
+      ),
+    placeholderData: keepPreviousData,
+    networkMode: "online",
+    enabled: online,
+  });
+  const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / PAGE_SIZE)) : 1;
+
+  return (
+    <div className="flex flex-col gap-4 p-4 md:p-6">
+      <PageHeader eyebrow={t("sales.eyebrow")} title={t("sales.title")} description={terminal.outlet.name} />
+      {!online ? <OfflineNotice>{t("sales.offlineNote")}</OfflineNotice> : null}
+      <PendingSalesList />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
+        <Input
+          type="search"
+          aria-label={t("sales.searchLabel")}
+          placeholder={t("sales.searchPlaceholder")}
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={status}
+          onValueChange={(value) => {
+            setStatus(SALE_STATUSES.find((s) => s === value) ?? "ALL");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger aria-label={t("sales.statusFilter")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">{t("sales.allStatuses")}</SelectItem>
+            {SALE_STATUSES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`status.${value}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {list.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {list.error.message}
+        </p>
+      ) : null}
+      <SalesHistoryTable items={list.data?.items} loading={list.isPending && online} onSelect={(item) => setSelectedId(item.id)} />
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          {t("common.previous")}
+        </Button>
+        <span className="font-mono text-sm">
+          {page} / {totalPages}
+        </span>
+        <Button type="button" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+          {t("common.next")}
+        </Button>
+      </div>
+      <SaleDetailDrawer
+        saleId={selectedId}
+        onClose={() => setSelectedId(null)}
+        onVoided={() => {
+          void queryClient.invalidateQueries({ queryKey: ["sales"] });
+          void queryClient.invalidateQueries({ queryKey: ["pos"] });
+          void queryClient.invalidateQueries({ queryKey: ["repairs"] });
+        }}
+      />
+    </div>
+  );
+}

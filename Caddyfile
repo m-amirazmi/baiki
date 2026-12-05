@@ -1,0 +1,55 @@
+# Production reverse proxy + static SPA hosting (automatic TLS via Let's Encrypt).
+# DNS A/AAAA for api|admin|pos|track|files.afixgadget.my must point at this VPS before first start.
+{
+	email {$ACME_EMAIL}
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+}
+
+# SPA: hashed /assets/* are immutable; everything else (index.html, sw.js, workbox-*.js,
+# registerSW.js, manifest.webmanifest) must always revalidate so deploys and the PWA update.
+(spa) {
+	import security
+	root * /srv/{args[0]}
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@revalidate not path /assets/*
+	header @revalidate Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+api.afixgadget.my {
+	import security
+	reverse_proxy api:14000
+}
+
+admin.afixgadget.my {
+	import spa admin
+}
+
+pos.afixgadget.my {
+	import spa counter
+}
+
+track.afixgadget.my {
+	import spa tracker
+	# Tracking/tech tokens live in the URL path: never leak them via Referer.
+	header Referrer-Policy no-referrer
+}
+
+# S3 (RustFS) must be browser-reachable: presigned PUT/GET URLs are signed for this host.
+files.afixgadget.my {
+	import security
+	reverse_proxy rustfs:9000
+}
