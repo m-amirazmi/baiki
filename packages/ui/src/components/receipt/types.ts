@@ -31,6 +31,8 @@ export interface SaleReceiptLine {
   quantity: number;
   unitPriceSen: number;
   lineTotalSen: number;
+  /** Printed under the description, e.g. an IMEI or a repair ticket number. */
+  detail?: string | null;
 }
 
 export interface SaleReceiptData {

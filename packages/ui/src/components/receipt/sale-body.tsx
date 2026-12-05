@@ -14,6 +14,7 @@ export function SaleBody({ data }: { data: SaleReceiptData }) {
       {data.lines.map((line, index) => (
         <div key={index} className="mb-1">
           <p>{line.description}</p>
+          {line.detail ? <p>{line.detail}</p> : null}
           <ReceiptRow
             label={`${line.quantity} x ${formatSen(line.unitPriceSen, { symbol: false })}`}
             value={formatSen(line.lineTotalSen, { symbol: false })}
