@@ -1,6 +1,6 @@
 # Baiki POS Build Progress
 
-Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `f4db05c`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n) and Phase 5A.3 (offline-safe tracking QR) are complete. `HEAD` equals `origin/dev` (0 ahead, 0 behind).
+Source of truth for phases: `CLAUDE.md` section 7. Last updated: 2026-12-05, HEAD `083a3ea`. Phases 0 to 4 (backend, shared contracts, Eden types), Phase 5A-Pre (design system and primitives), Phase 5A (counter shell, shift lock, intake, history), Phase 5A.1 (counter hardening and E2E), Phase 5A.2 (EN/MS i18n), Phase 5A.3 (offline-safe tracking QR) and Phase 5B (counter POS, sales and outbox) are complete. Per the caller, `HEAD` equals `origin/dev`.
 
 Legend: `[x]` code exists, `[~]` partial (missing piece noted), `[ ]` not started.
 Verification: API and counter were checked live (`curl`) in an earlier update. For 2A, the caller reported `typecheck`, `lint`, and `bun test` (102 pass) as passing. Not tested against live RustFS. The route guard branching in `modules/storage/routes.ts` has no automated test.
@@ -202,8 +202,22 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
     - New MS strings need native review.
     - E2E service worker and manifest checks only warn on the dev server. They need `vite preview` and `E2E_REQUIRE_SW=1`.
     - Per-commit builds were not verified individually.
-- [ ] **5B** Counter unified POS, sales history & Dexie outbox
-  - Not started.
+- [x] **5B** Counter unified POS, sales history & Dexie outbox. `75da867`, `6128831`, `6770ee2`, `989f2ca`, `fb1fc2f`, `083a3ea`
+  - API: `GET /api/counter/catalog` (counterAuth, active RETAIL and SERVICE, terminal outlet qty, no `costPriceSen`, cap 10k). `GET /api/inventory/units` (IN_STOCK at terminal outlet, by `itemId` or exact IMEI). `POST /api/auth/manager-pin/verify` (200, 403 `INVALID_MANAGER_PIN`, 429 `PIN_LOCKED`). `expectedTotalSen` on checkout returns 409 `PRICE_CHANGED`. Replay by `clientMutationId` wins.
+  - Shared: catalog, auth and sales schemas (`75da867`). i18n `pos.*` and `sales.*`, `apiError.*` keys. New MS strings flagged for review.
+  - UI: `SaleReceiptLine.detail` (IMEI or ticket number) on the receipt (`6770ee2`).
+  - Counter: POS page (catalog grid, cross-branch drawer, serial picker, ready repairs modal, cart panel, discount with manager PIN, payment, 80mm receipt). Sales page (on-device pending list, history, detail drawer, reprint, void with manager PIN). `counter-home.tsx` removed.
+  - Dexie `version(3)` (catalog, readyRepairs, outbox kind, staffId, errorCode). `SALE` outbox entries replay as the cashier who made them (`989f2ca`). Pure cart reducer `pos-cart.ts`. Offline receipts use `LOCAL-S-xxxxxx` with `PENDING SYNC`. Discounts and serialized items are online-only.
+  - E2E: `scripts/e2e.ts` covers the ready repair, barcode scan, mixed cart with receipt PDF, discount PIN, history and void, and offline checkout to `SYNCED` (`083a3ea`). Visual check covers `/` and `/sales`.
+  - Verification (caller-reported 2026-12-05, not re-run here): `drizzle-kit generate` no changes; `db:migrate` ok; `db:seed` idempotent; `typecheck` 8/8; `lint` 0 warnings and 0 errors; root `bun test` 292 pass / 0 fail (40 files); `apps/counter` `bun test` 27 pass / 0 fail; `build` 4/4 with no chunk warnings; `test:e2e:all` passed in EN and MS (builder-reported).
+  - Open items:
+    - Dexie v3 upgrade was tested only on a fresh profile, not from real v2 data.
+    - FAILED sales cannot be dismissed (paid sales). Deferred.
+    - Catalog over 10k items needs paging.
+    - `GET /api/inventory/items` still exposes `costPriceSen` to FRONTDESK.
+    - Service worker and manifest E2E checks only warn on the dev server.
+    - Per-commit builds were not verified individually.
+    - New MS strings need native review.
 - [ ] **5C** Admin backoffice & tracker mobile SPA
   - Admin has `admin-home.tsx` scaffold only. Tracker has `repair-tracking-page.tsx` and `tech-workbench-page.tsx` scaffolds only.
 - [ ] **5D** Deepsky CSV importer & production cutover
@@ -211,7 +225,7 @@ Verification: API and counter were checked live (`curl`) in an earlier update. F
 
 ## Next up
 
-**5B - Counter unified POS, sales history & Dexie outbox (`apps/counter`).** Spec is in `CLAUDE.md` §7.
-Architect-gated: invoke `architect` first, then `builder`, `schema-test-runner`, `git-committer`, `progress-tracker`. Run `/clear` after the sub-phase.
+**5C - Admin backoffice (`apps/admin`) & tracker mobile SPA (`apps/tracker`).** Spec is in `CLAUDE.md` §7.
+Direct-implementation phase: no `architect` gate. Pipeline: `builder` → `schema-test-runner` → `git-committer` → `progress-tracker`. Run `/clear` after the sub-phase.
 
-POS screens use `t()` from the start (i18n is in place). Reuse the 5A.3 outbox and `clientMutationId` pattern for checkout.
+Both apps reuse `@baiki/ui` and `t()`. Tracker `/t/$techToken` reuses `PinPad` and `PhotoUploader`.
