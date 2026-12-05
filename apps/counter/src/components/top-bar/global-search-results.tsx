@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button, EmptyState, SelectableTile, Skeleton, StatusBadge, useT } from "@baiki/ui";
-import { formatSen, type RepairListItem, type SaleListItem } from "@baiki/shared";
+import { formatSen, myPhoneSchema, type RepairListItem, type SaleListItem } from "@baiki/shared";
 import { ReceiptIcon, WrenchIcon } from "lucide-react";
 import { api } from "../../lib/api";
 import { unwrap } from "../../lib/api-error";
 import { formatDateTime } from "../../lib/format";
 import { useSession } from "../../lib/session-context";
+import { CustomerSearchRow } from "./customer-search-row";
 
 export const SEARCH_MIN_CHARS = 3;
 const LIMIT = 5;
@@ -15,10 +16,29 @@ interface GlobalSearchResultsProps {
   onOpenRepair: (item: RepairListItem) => void;
   onCollect: (item: RepairListItem) => void;
   onOpenSale: (item: SaleListItem) => void;
+  onNewRepair: (phone: string) => void;
+}
+
+/** Digits of the term when it reads as a Malaysian phone number, else null. */
+const phoneOf = (term: string): string | null => {
+  const digits = term.replace(/[\s-]/g, "");
+  return /^\+?\d+$/.test(digits) && myPhoneSchema.safeParse(digits).success ? digits.replace("+", "") : null;
+};
+
+/** Search results, led by the customer row when the term is a phone number. */
+export function GlobalSearchResults({ onNewRepair, ...props }: GlobalSearchResultsProps) {
+  const phone = phoneOf(props.term);
+  if (!phone) return <SearchMatches {...props} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <CustomerSearchRow phone={phone} onNewRepair={onNewRepair} />
+      <SearchMatches {...props} />
+    </div>
+  );
 }
 
 /** Latest repairs and sales matching a phone, IMEI, ticket or receipt number. Online only. */
-export function GlobalSearchResults({ term, onOpenRepair, onCollect, onOpenSale }: GlobalSearchResultsProps) {
+function SearchMatches({ term, onOpenRepair, onCollect, onOpenSale }: Omit<GlobalSearchResultsProps, "onNewRepair">) {
   const { t, locale } = useT();
   const { terminal, staff } = useSession();
   const scope = staff.role === "OWNER" ? {} : { outletId: terminal.outlet.id };

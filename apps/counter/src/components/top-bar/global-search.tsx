@@ -31,6 +31,10 @@ export function GlobalSearch() {
     setOpen(false);
     void navigate({ to: "/", search: { ticket: item.id } });
   };
+  const newRepair = (phone: string) => {
+    setOpen(false);
+    void navigate({ to: "/intake", search: { phone } });
+  };
 
   return (
     <>
@@ -62,6 +66,7 @@ export function GlobalSearch() {
               onOpenRepair={(item) => setRepairId(item.id)}
               onCollect={collect}
               onOpenSale={(item) => setSaleId(item.id)}
+              onNewRepair={newRepair}
             />
           ) : (
             <OfflineNotice>{t("search.offline")}</OfflineNotice>

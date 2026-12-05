@@ -10,6 +10,7 @@ export const enCounter = {
   "search.offline": "Search needs a network connection.",
   "search.repairs": "Repairs",
   "search.sales": "Sales",
+  "search.newRepair": "New repair",
   "search.collectPay": "Collect & pay",
   "search.latestOnly": "Showing the latest {count}. Open records for more.",
   "repairQueue.view": "Queue view",

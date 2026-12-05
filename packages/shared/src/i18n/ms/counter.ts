@@ -11,6 +11,7 @@ export const msCounter: Record<keyof typeof enCounter, string> = {
   "search.offline": "Carian memerlukan sambungan rangkaian.",
   "search.repairs": "Pembaikan",
   "search.sales": "Jualan",
+  "search.newRepair": "Pembaikan baharu",
   "search.collectPay": "Ambil & bayar",
   "search.latestOnly": "Menunjukkan {count} terkini. Buka rekod untuk lebih banyak.",
   "repairQueue.view": "Paparan barisan",

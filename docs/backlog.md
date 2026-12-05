@@ -20,6 +20,10 @@ Known gaps after the initial build (phases 0A to 5D, history in git). Remove an 
   (list badge, drawer, receipt) and the tracker.
 - A warranty rework resubmitted as a new repair after `REWORK_NOT_ELIGIBLE` keeps the RM 0 estimate it was queued
   with; the counter has no way to edit it from the outbox.
+- Global search offers **New repair** for a phone number but not **Sell**: the POS cart has no customer to attach.
+- Customer-first intake out of scope: editing customer notes from the counter (no mutation endpoint, notes are
+  read-only), an offline customer cache in Dexie, a purchased phone's own sales warranty ("Bought here · date" only),
+  alternate contact and preferred language fields.
 - Deactivating a repair issue is the only way to retire it; there is no delete (tickets keep their frozen name either way).
 
 ## i18n

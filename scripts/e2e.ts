@@ -361,6 +361,23 @@ async function main() {
       reworkTracking = (await page.getByTestId("tracking-qr").getAttribute("data-tracking-url")) ?? "";
       if (!reworkNumber || !TOKEN_URL.test(reworkTracking)) throw new Error("rework receipt has no ticket number or QR");
     });
+    await step("phone search starts a repair intake with the number filled in", page, async () => {
+      await page.getByRole("button", { name: tr("search.trigger"), exact: true }).click();
+      const search = page.getByRole("dialog");
+      await search.getByLabel(trRx("search.label")).fill("013-777 0101");
+      const row = search.getByTestId("search-customer");
+      await expect(row.getByTestId("search-customer-name")).toHaveText("Zarina Yusof", { timeout: 15_000 });
+      await audit(page, "search customer row");
+      await labelShot(row, "search-customer-row");
+      await row.getByRole("button", { name: trRx("search.newRepair") }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByLabel(trRx("intake.whatsappPhone"))).toHaveValue("0137770101");
+      await expect(page.getByTestId("confirmed-customer-name")).toHaveText("Zarina Yusof", { timeout: 10_000 });
+      await expect(page.getByTestId("customer-history")).toContainText("R-2611-0901");
+      await expect(page.getByText(tr("intake.stepCounter", { current: 1, total: 6 }), { exact: true })).toBeVisible();
+      expect(new URL(page.url()).searchParams.has("phone")).toBe(false);
+      await page.screenshot({ path: join(OUT, "intake-from-search.png") });
+    });
     await step("rework badge: repair list row, detail drawer, customer tracker", page, async () => {
       await navLink(page, "nav.records").click();
       await page.getByRole("tab", { name: trRx("records.tabRepairs") }).click();

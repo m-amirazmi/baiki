@@ -26,6 +26,7 @@ import {
 import { enqueueIntake, processOutbox } from "../lib/outbox";
 import { useShopSettings, useTaxonomy, useTechnicians } from "../lib/queries";
 import { useCustomerLookup } from "../lib/use-customer-lookup";
+import { useIntakePhoneParam } from "../lib/use-intake-phone-param";
 import { useRepairStats } from "../lib/use-repair-stats";
 import { useSession } from "../lib/session-context";
 import { uuidv7 } from "../lib/uuid";
@@ -60,8 +61,9 @@ export function IntakePage() {
   const last = stepKey === "summary";
   const lookup = useCustomerLookup(draft.phone);
 
-  const reset = () => {
-    setDraft(EMPTY_DRAFT);
+  // A fresh draft, optionally for a phone handed over by global search.
+  const reset = useCallback((phone = "") => {
+    setDraft({ ...EMPTY_DRAFT, phone });
     setStep(0);
     setSubmittedId(null);
     setSubmitError(null);
@@ -69,7 +71,8 @@ export function IntakePage() {
     setReworkDevice(null);
     mutationId.current = uuidv7();
     trackingToken.current = generateRepairToken();
-  };
+  }, []);
+  useIntakePhoneParam(reset);
 
   const submit = async () => {
     const payload = buildIntakePayload(draft, tree, mutationId.current, trackingToken.current);
@@ -95,7 +98,7 @@ export function IntakePage() {
 
   if (submittedId && shop.data) {
     return (
-      <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={reset} />
+      <IntakeReceiptView clientMutationId={submittedId} shop={shop.data} onNewIntake={() => reset()} />
     );
   }
 

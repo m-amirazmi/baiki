@@ -207,6 +207,15 @@ tracker (badge only).
 
 **Gate:** typecheck, lint, test, `test:e2e`. Commit `feat(counter): …`.
 
+**Done (2026-12-05). Notes:**
+
+- The customer row shows when the term reads as a MY phone after stripping spaces, dashes and `+`; it shares the
+  `useCustomerLookup` cache with intake. Tapping the tile or **New repair** both start the intake.
+- No **Sell**: the POS cart has no customer (noted in `docs/backlog.md`).
+- `?phone=` is validated by `intakeRouteSearchSchema` (digits; numbers accepted because the router parses
+  `60…` as one). The intake page **resets to a fresh draft** with that phone (an in-progress draft or a receipt view
+  is replaced, since staff asked for a new repair), then clears the param (`use-intake-phone-param.ts`).
+
 ---
 
 ## Running a workstream in a new session
@@ -222,4 +231,4 @@ Each WS ends by ticking its box here and noting anything it deferred in `docs/ba
 - [x] WS1 database, shared contract, API
 - [x] WS2 counter intake, customer first
 - [x] WS3 warranty rework flow
-- [ ] WS4 phone search starts an intake
+- [x] WS4 phone search starts an intake
