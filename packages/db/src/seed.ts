@@ -24,6 +24,7 @@ import {
   users,
 } from "./schema";
 import { OUTLET_SEEDS, SHOP_SETTINGS_SEED, TNC_CONTENT } from "./seed-data";
+import { seedReturningCustomer } from "./seed-returning-customer";
 
 /** Demo seed: sample staff with known PINs and sample stock. Never for production (see seed-production.ts). */
 if (process.env.NODE_ENV === "production") {
@@ -664,6 +665,17 @@ async function seed() {
         });
       }
     }
+
+    // 9. A returning customer (purchase + repairs) for the customer-first intake
+    await seedReturningCustomer(tx, {
+      ownerId,
+      outletIdByCode,
+      brandIdByKey,
+      modelIdByName,
+      itemIdBySku,
+      issueIdBySlug: new Map(issueRows.map((row) => [row.slug, { id: row.id, name: row.name }])),
+      tncContent: TNC_CONTENT,
+    });
   });
 
   console.log("Seed complete.");
