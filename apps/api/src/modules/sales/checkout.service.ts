@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db, type DbTx } from "@baiki/db";
 import { customers, repairStatusLogs, repairTickets, saleItems, sales } from "@baiki/db/schema";
-import type { CheckoutInput, SaleDetail } from "@baiki/shared";
+import { PRICE_CHANGED, type CheckoutInput, type SaleDetail } from "@baiki/shared";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { HttpError } from "../../lib/errors";
 import { monthPrefix, nextSequenceNumber } from "../../lib/sequence";
@@ -32,6 +32,10 @@ interface Totals {
 
 function computeTotals(subtotalSen: number, input: CheckoutInput): Totals {
   const discount = input.discountAmountSen;
+  // Checked first: a price rise would otherwise surface as TENDER_INSUFFICIENT instead of PRICE_CHANGED.
+  if (input.expectedTotalSen !== undefined && input.expectedTotalSen !== subtotalSen - discount) {
+    throw new HttpError(409, PRICE_CHANGED, "Prices changed since this sale was rung up", { totalSen: subtotalSen - discount });
+  }
   if (discount > subtotalSen) throw new HttpError(400, "DISCOUNT_EXCEEDS_SUBTOTAL", "Discount exceeds subtotal");
   const totalSen = subtotalSen - discount;
   if (input.paymentMethod === "CASH") {

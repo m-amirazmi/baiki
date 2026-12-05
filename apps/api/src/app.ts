@@ -8,6 +8,7 @@ import { errorHandler } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
 import { staffRoutes } from "./modules/staff/routes";
 import { storageRoutes } from "./modules/storage/routes";
+import { counterCatalogRoutes } from "./modules/inventory/counter-routes";
 import { inventoryRoutes } from "./modules/inventory/routes";
 import { repairPublicRoutes } from "./modules/repair/public-routes";
 import { repairRoutes } from "./modules/repair/routes";
@@ -48,6 +49,7 @@ export const app = new Elysia()
     api
       .use(shopRoutes)
       .use(inventoryRoutes)
+      .use(counterCatalogRoutes)
       .use(repairRoutes)
       .use(repairPublicRoutes)
       .use(salesRoutes)

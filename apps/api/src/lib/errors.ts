@@ -7,6 +7,7 @@ export interface HttpErrorExtra {
   retryAfterSeconds?: number;
   remainingAttempts?: number;
   available?: number;
+  totalSen?: number;
   conflicts?: string[];
 }
 
