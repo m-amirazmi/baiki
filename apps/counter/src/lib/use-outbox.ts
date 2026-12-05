@@ -12,21 +12,36 @@ export function useOutboxEntries(): OutboxEntry[] {
   return useLiveQuery(() => counterDb.outbox.orderBy("createdAt").reverse().toArray(), [], []);
 }
 
-/** Count of entries still waiting for the server (QUEUED + SYNCING + FAILED needing attention is excluded). */
+/** Count of entries still waiting for the server (QUEUED + SYNCING). */
 export function usePendingCount(): number {
   return useLiveQuery(() => counterDb.outbox.where("status").anyOf("QUEUED", "SYNCING").count(), [], 0);
 }
 
+/** Sales that need the cashier: queued, syncing or failed (paid sales must never silently disappear). */
+export function useUnsyncedSaleCount(): number {
+  return useLiveQuery(
+    async () => (await counterDb.outbox.where("kind").equals("SALE").toArray()).filter((e) => e.status !== "SYNCED").length,
+    [],
+    0,
+  );
+}
+
 /** Replays the outbox on mount, on reconnect and on a timer while online. Mount once, in the shell. */
-export function useOutboxSync(enabled: boolean): void {
+export function useOutboxSync(enabled: boolean, staffId: string | null): void {
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!enabled || !online) return;
     let cancelled = false;
     const run = async () => {
-      const synced = await processOutbox();
-      if (synced > 0 && !cancelled) await queryClient.invalidateQueries({ queryKey: ["repairs"] });
+      const synced = await processOutbox(staffId);
+      if (synced > 0 && !cancelled) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["repairs"] }),
+          queryClient.invalidateQueries({ queryKey: ["pos"] }),
+          queryClient.invalidateQueries({ queryKey: ["sales"] }),
+        ]);
+      }
     };
     resetStuckEntries()
       .then(run)
@@ -36,5 +51,5 @@ export function useOutboxSync(enabled: boolean): void {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [enabled, online, queryClient]);
+  }, [enabled, online, queryClient, staffId]);
 }

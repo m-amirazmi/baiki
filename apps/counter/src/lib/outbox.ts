@@ -1,8 +1,18 @@
 import { api } from "./api";
-import { ApiRequestError, unwrap } from "./api-error";
-import { generateRepairToken } from "@baiki/shared";
-import { classifyReplayError, needsReprint } from "./outbox-policy";
-import { counterDb, type IntakePayload, type IntakeReceiptSnapshot, type OutboxEntry } from "./db";
+import { unwrap } from "./api-error";
+import {
+  counterDb,
+  type IntakeOutboxEntry,
+  type IntakePayload,
+  type IntakeReceiptSnapshot,
+  type OutboxEntry,
+  type SaleOutboxEntry,
+  type SaleOutboxResult,
+  type SalePayload,
+  type SaleReceiptSnapshot,
+} from "./db";
+import { canReplay } from "./outbox-policy";
+import { replayIntake, replaySale } from "./outbox-replay";
 
 let processing = false;
 
@@ -10,25 +20,77 @@ let processing = false;
 export const provisionalTicketNumber = (clientMutationId: string): string =>
   `LOCAL-${clientMutationId.slice(-6).toUpperCase()}`;
 
+/** Provisional sale number shown until the server assigns S-YYMM-XXXX. */
+export const provisionalSaleNumber = (clientMutationId: string): string =>
+  `LOCAL-S-${clientMutationId.slice(-6).toUpperCase()}`;
+
+const BASE = { status: "QUEUED", attempts: 0, error: null, errorCode: null } as const;
+
 export async function enqueueIntake(
   payload: IntakePayload,
   receipt: IntakeReceiptSnapshot,
-): Promise<OutboxEntry> {
-  const entry: OutboxEntry = {
+  staffId: string,
+): Promise<IntakeOutboxEntry> {
+  const entry: IntakeOutboxEntry = {
+    ...BASE,
     clientMutationId: payload.clientMutationId,
     kind: "REPAIR_INTAKE",
     payload,
     reprintRequired: false,
     receipt,
     provisionalNumber: provisionalTicketNumber(payload.clientMutationId),
-    status: "QUEUED",
-    attempts: 0,
-    error: null,
+    staffId,
     result: null,
     createdAt: Date.now(),
   };
   await counterDb.outbox.add(entry);
   return entry;
+}
+
+export async function enqueueSale(
+  payload: SalePayload,
+  receipt: SaleReceiptSnapshot,
+  staffId: string,
+): Promise<SaleOutboxEntry> {
+  const entry: SaleOutboxEntry = {
+    ...BASE,
+    clientMutationId: payload.clientMutationId,
+    kind: "SALE",
+    payload,
+    receipt,
+    provisionalNumber: provisionalSaleNumber(payload.clientMutationId),
+    staffId,
+    result: null,
+    createdAt: Date.now(),
+  };
+  await counterDb.outbox.add(entry);
+  return entry;
+}
+
+/** Records a sale the server already accepted (direct, online-only path). No payload PIN is ever stored. */
+export async function recordDirectSale(
+  payload: SalePayload,
+  receipt: SaleReceiptSnapshot,
+  staffId: string,
+  result: SaleOutboxResult,
+): Promise<void> {
+  await counterDb.outbox.put({
+    ...BASE,
+    status: "SYNCED",
+    clientMutationId: payload.clientMutationId,
+    kind: "SALE",
+    payload,
+    receipt,
+    provisionalNumber: provisionalSaleNumber(payload.clientMutationId),
+    staffId,
+    result,
+    createdAt: Date.now(),
+  });
+}
+
+/** Direct (discounted) checkout. The manager PIN lives only in this request body, never in Dexie. */
+export async function postDirectSale(payload: SalePayload, managerPin: string) {
+  return unwrap(api.sales.post({ ...payload, managerPin }));
 }
 
 /** A SYNCING row left behind by a closed tab is replayed; the server is idempotent on clientMutationId. */
@@ -37,53 +99,28 @@ export async function resetStuckEntries(): Promise<void> {
 }
 
 export async function retryEntry(clientMutationId: string): Promise<void> {
-  await counterDb.outbox.update(clientMutationId, { status: "QUEUED", error: null });
+  await counterDb.outbox.update(clientMutationId, { status: "QUEUED", error: null, errorCode: null });
 }
 
-async function replay(entry: OutboxEntry): Promise<"DONE" | "STOP"> {
-  const id = entry.clientMutationId;
-  await counterDb.outbox.update(id, { status: "SYNCING", attempts: entry.attempts + 1, error: null });
-  try {
-    const repair = await unwrap(api.repairs.post(entry.payload));
-    await counterDb.outbox.update(id, {
-      status: "SYNCED",
-      error: null,
-      reprintRequired: needsReprint(entry, repair.trackingToken),
-      result: {
-        repairId: repair.id,
-        ticketNumber: repair.ticketNumber,
-        trackingToken: repair.trackingToken,
-        techToken: repair.techToken,
-      },
-    });
-    return "DONE";
-  } catch (cause) {
-    const error = cause instanceof ApiRequestError ? cause : new ApiRequestError({ status: 0, code: "UNKNOWN", message: String(cause) });
-    const decision = classifyReplayError(entry, error);
-    if (decision === "REGENERATE") {
-      // Collision: new token, keep clientMutationId, retry. The printed QR is now stale.
-      const payload = { ...entry.payload, trackingToken: generateRepairToken() };
-      const tokenRegenerations = (entry.tokenRegenerations ?? 0) + 1;
-      await counterDb.outbox.update(id, { payload, reprintRequired: true, tokenRegenerations });
-      return replay({ ...entry, payload, reprintRequired: true, tokenRegenerations, attempts: entry.attempts + 1 });
-    }
-    if (decision === "RETRY_LATER") {
-      await counterDb.outbox.update(id, { status: "QUEUED", error: error.message });
-      return "STOP";
-    }
-    await counterDb.outbox.update(id, { status: "FAILED", error: error.message });
-    return "DONE";
-  }
+/** Owner/manager takes over rows queued by another cashier. */
+export async function restampStaff(clientMutationId: string, staffId: string): Promise<void> {
+  await counterDb.outbox.update(clientMutationId, { staffId });
 }
 
-/** Ordered (oldest first) replay of QUEUED entries. Returns how many reached SYNCED. */
-export async function processOutbox(): Promise<number> {
+const replay = (entry: OutboxEntry) => (entry.kind === "SALE" ? replaySale(entry) : replayIntake(entry));
+
+/**
+ * Ordered (oldest first) replay of QUEUED entries ringing up as `currentStaffId`.
+ * Rows queued by someone else stay QUEUED. Returns how many reached SYNCED.
+ */
+export async function processOutbox(currentStaffId: string | null): Promise<number> {
   if (processing) return 0;
   processing = true;
   let synced = 0;
   try {
     const queued = await counterDb.outbox.where("status").equals("QUEUED").sortBy("createdAt");
     for (const entry of queued) {
+      if (!canReplay(entry, currentStaffId)) continue;
       const outcome = await replay(entry);
       if (outcome === "STOP") break;
       const after = await counterDb.outbox.get(entry.clientMutationId);

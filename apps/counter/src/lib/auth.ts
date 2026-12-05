@@ -3,6 +3,7 @@ import { authMeSchema, type AuthMeDto, type TerminalBindInput, type TerminalStat
 import { api } from "./api";
 import { unwrap } from "./api-error";
 import { counterDb, ME_KEY, PENDING_LOCK_KEY, TERMINAL_NAME_KEY } from "./db";
+import { processOutbox } from "./outbox";
 import { meQuery } from "./queries";
 
 const ME_QUERY_KEY = meQuery().queryKey;
@@ -29,12 +30,14 @@ export function useUnlock() {
 export function useLock() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (terminal: TerminalStateDto) => {
+    mutationFn: async ({ terminal, staffId }: { terminal: TerminalStateDto; staffId: string }) => {
       await publishMe(queryClient, { terminal, staff: null, staffExpiresAt: null });
       try {
+        // The staff cookie is still valid here: replay this cashier's queued sales before locking.
+        if (navigator.onLine) await processOutbox(staffId);
         await unwrap(api.auth.pin.lock.post());
       } catch (cause) {
-        await counterDb.kv.put({ key: PENDING_LOCK_KEY, value: true });
+        await counterDb.kv.put({ key: PENDING_LOCK_KEY, value: { staffId } });
         console.warn("[counter] lock will sync when online", cause);
       }
     },

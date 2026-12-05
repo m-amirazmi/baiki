@@ -25,7 +25,7 @@ import { uuidv7 } from "../lib/uuid";
 
 export function IntakePage() {
   const { t } = useT();
-  const { terminal } = useSession();
+  const { terminal, staff } = useSession();
   const taxonomy = useTaxonomy("REPAIR");
   const shop = useShopSettings();
   const technicians = useTechnicians(terminal.outlet.id);
@@ -74,9 +74,9 @@ export function IntakePage() {
         tncSnapshot: shop.data.tncContent,
         techName: tech?.name ?? null,
         techPhone: tech?.phone ?? null,
-      });
+      }, staff.id);
       setSubmittedId(payload.clientMutationId);
-      if (navigator.onLine) void processOutbox();
+      if (navigator.onLine) void processOutbox(staff.id);
     } catch (cause) {
       setSubmitError(cause instanceof Error ? cause.message : t("intake.saveFailed"));
     } finally {

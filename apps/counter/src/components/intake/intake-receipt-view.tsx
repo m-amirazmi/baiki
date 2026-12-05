@@ -17,7 +17,8 @@ interface IntakeReceiptViewProps {
 /** Prints from the local outbox row, so it works offline. Server numbers/tokens appear once synced. */
 export function IntakeReceiptView({ clientMutationId, shop, onNewIntake }: IntakeReceiptViewProps) {
   const { t } = useT();
-  const entry = useLiveQuery(() => counterDb.outbox.get(clientMutationId), [clientMutationId]);
+  const row = useLiveQuery(() => counterDb.outbox.get(clientMutationId), [clientMutationId]);
+  const entry = row?.kind === "REPAIR_INTAKE" ? row : undefined;
   const [handoff, setHandoff] = useState<HandoffTarget | null>(null);
   if (!entry) return <EmptyState>{t("intake.loadingReceipt")}</EmptyState>;
 
