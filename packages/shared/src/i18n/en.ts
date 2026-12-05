@@ -1,3 +1,4 @@
+import { enAdmin } from "./en/admin";
 import { enBind } from "./en/bind";
 import { enConnection, enCommon, enNav, enPin, enPrimitives, enShell, enStatus } from "./en/common";
 import { enIntake } from "./en/intake";
@@ -23,6 +24,7 @@ export const en = {
   ...enPos,
   ...enSales,
   ...enTrack,
+  ...enAdmin,
 } as const;
 
 export type TranslationKey = keyof typeof en;

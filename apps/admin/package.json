@@ -8,7 +8,8 @@
     "build": "tsr generate && tsc -b && vite build",
     "typecheck": "tsr generate && tsc -b",
     "lint": "oxlint -c ../../.oxlintrc.json src",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "bun test"
   },
   "dependencies": {
     "@baiki/api-client": "workspace:*",

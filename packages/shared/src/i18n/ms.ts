@@ -1,4 +1,5 @@
 import type { en } from "./en";
+import { msAdmin } from "./ms/admin";
 import { msBind } from "./ms/bind";
 import {
   msCommon,
@@ -32,4 +33,5 @@ export const ms: Record<keyof typeof en, string> = {
   ...msPos,
   ...msSales,
   ...msTrack,
+  ...msAdmin,
 };
