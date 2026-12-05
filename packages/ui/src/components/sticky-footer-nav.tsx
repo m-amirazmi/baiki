@@ -11,6 +11,8 @@ export interface StickyFooterNavProps {
   nextLabel?: ReactNode;
   previousDisabled?: boolean;
   nextDisabled?: boolean;
+  /** Extra control between the two buttons. Previous turns icon-only on phones to make room for it. */
+  middle?: ReactNode;
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export function StickyFooterNav({
   nextLabel,
   previousDisabled,
   nextDisabled,
+  middle,
   className,
 }: StickyFooterNavProps) {
   const { t } = useT();
@@ -37,11 +40,12 @@ export function StickyFooterNav({
         variant="outline"
         onClick={onPrevious}
         disabled={previousDisabled || !onPrevious}
-        className="max-sm:flex-1"
+        className={middle ? "max-sm:w-(--control-h) max-sm:px-0" : "max-sm:flex-1"}
       >
         <ArrowLeftIcon />
-        {previousLabel ?? t("common.previous")}
+        <span className={cn(middle && "max-sm:sr-only")}>{previousLabel ?? t("common.previous")}</span>
       </Button>
+      {middle}
       <Button type="button" onClick={onNext} disabled={nextDisabled || !onNext} className="max-sm:flex-1">
         {nextLabel ?? t("common.continue")}
         <ArrowRightIcon />

@@ -42,6 +42,7 @@ export * from "./components/sticky-footer-nav";
 export * from "./components/empty-state";
 export * from "./components/selectable-tile";
 export * from "./components/stepper-tabs";
+export * from "./components/step-progress";
 export * from "./components/segmented-toggle";
 export * from "./components/locale-toggle";
 export * from "./components/status-chip";

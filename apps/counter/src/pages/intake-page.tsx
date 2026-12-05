@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { PageHeader, Skeleton, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
+import { PageHeader, Skeleton, StepProgress, StepperTabs, StickyFooterNav, useT } from "@baiki/ui";
 import { formatIssueSummary, formatSen, generateRepairToken, type KnownDevice } from "@baiki/shared";
 import { IntakeReceiptView } from "../components/intake/intake-receipt-view";
+import { IntakeReviewButton } from "../components/intake/intake-review-button";
 import { IntakeStepBody } from "../components/intake/intake-step-body";
 import { IntakeSummaryPanel } from "../components/intake/intake-summary-panel";
 import { ReworkChoiceDialog } from "../components/intake/rework-choice-dialog";
@@ -25,6 +26,7 @@ import {
 } from "../lib/intake-draft";
 import { enqueueIntake, processOutbox } from "../lib/outbox";
 import { useShopSettings, useTaxonomy, useTechnicians } from "../lib/queries";
+import { useHideBottomNav } from "../lib/bottom-nav";
 import { useCustomerLookup } from "../lib/use-customer-lookup";
 import { useIntakePhoneParam } from "../lib/use-intake-phone-param";
 import { useRepairStats } from "../lib/use-repair-stats";
@@ -45,6 +47,7 @@ export function IntakePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   // A known device still under warranty waits here until staff choose rework or a new repair.
   const [reworkDevice, setReworkDevice] = useState<KnownDevice | null>(null);
   // One id per intake draft: replays of this ticket are idempotent server-side.
@@ -60,6 +63,9 @@ export function IntakePage() {
   const stepKey = INTAKE_STEPS[step]?.key ?? "summary";
   const last = stepKey === "summary";
   const lookup = useCustomerLookup(draft.phone);
+  // Phones drop the mode tabs once a ticket is under way, so the form gets the height; an empty form keeps them.
+  const inProgress = !submittedId && (step > 0 || draft.phone.trim() !== "" || draft.customerName.trim() !== "");
+  useHideBottomNav(inProgress);
 
   // A fresh draft, optionally for a phone handed over by global search.
   const reset = useCallback((phone = "") => {
@@ -68,6 +74,7 @@ export function IntakePage() {
     setSubmittedId(null);
     setSubmitError(null);
     setTermsOpen(false);
+    setReviewOpen(false);
     setReworkDevice(null);
     mutationId.current = uuidv7();
     trackingToken.current = generateRepairToken();
@@ -118,6 +125,7 @@ export function IntakePage() {
     else setStep(step + 1);
   };
 
+  const stepItems = INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }));
   const rows = [
     ...(draft.reworkOf ? [{ label: t("label.rework"), value: draft.reworkOf.ticketNumber, mono: true }] : []),
     { label: t("common.customer"), value: draft.customerName.trim() || "-" },
@@ -129,16 +137,18 @@ export function IntakePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-6 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-6 p-4 max-md:gap-0 md:p-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 min-w-0 flex-col gap-4">
           <PageHeader
+            className="max-md:hidden"
             eyebrow={t("intake.eyebrow")}
             title={t("intake.title")}
             description={
               <span className="font-mono text-sm uppercase">{t("intake.stepCounter", { current: step + 1, total: INTAKE_STEPS.length })}</span>
             }
           />
-          <StepperTabs steps={INTAKE_STEPS.map((s) => ({ key: s.key, label: t(s.labelKey) }))} current={step} onStepClick={setStep} />
+          <StepperTabs className="max-md:hidden" steps={stepItems} current={step} onStepClick={setStep} />
+          <StepProgress className="md:hidden" steps={stepItems} current={step} onStepClick={setStep} />
           <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {termsOpen ? (
               <StepSkeleton />
@@ -166,7 +176,13 @@ export function IntakePage() {
             ) : null}
           </div>
         </div>
-        <IntakeSummaryPanel rows={rows} estimateSen={draft.estimatedCostSen} depositSen={draft.depositPaidSen} />
+        <IntakeSummaryPanel
+          rows={rows}
+          estimateSen={draft.estimatedCostSen}
+          depositSen={draft.depositPaidSen}
+          open={reviewOpen}
+          onOpenChange={setReviewOpen}
+        />
       </div>
       <StickyFooterNav
         className="shrink-0"
@@ -174,6 +190,13 @@ export function IntakePage() {
         onNext={last ? () => void submit() : next}
         nextLabel={last ? t("intake.createTicket") : undefined}
         nextDisabled={last ? saving || !shop.data : !isStepComplete(stepKey, draft)}
+        middle={
+          <IntakeReviewButton
+            estimateSen={draft.estimatedCostSen}
+            depositSen={draft.depositPaidSen}
+            onClick={() => setReviewOpen(true)}
+          />
+        }
       />
       <ReworkChoiceDialog device={reworkDevice} onChoose={applyKnown} onCancel={() => setReworkDevice(null)} />
       {termsOpen ? (
