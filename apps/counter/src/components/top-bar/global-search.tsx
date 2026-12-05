@@ -44,7 +44,7 @@ export function GlobalSearch() {
         data-slot={TOPBAR_SLOT}
         aria-label={t("search.trigger")}
         onClick={() => setOpen(true)}
-        className={cn(topbarControl, "justify-start font-normal normal-case tracking-normal text-muted-foreground max-md:w-(--nav-control-h) max-md:justify-center max-md:px-0 md:w-36 lg:w-56")}
+        className={cn(topbarControl, "justify-start font-normal normal-case tracking-normal text-muted-foreground max-md:w-(--nav-control-h) max-md:justify-center max-md:px-0 md:w-full")}
       >
         <SearchIcon />
         <span className="truncate max-md:hidden">{t("search.placeholder")}</span>

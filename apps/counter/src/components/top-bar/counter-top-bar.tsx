@@ -35,9 +35,12 @@ export function CounterTopBar({ children }: { children: ReactNode }) {
             {terminalName}
           </Badge>
         </div>
-        {isPhone ? <div className="flex-1" /> : <ModeTabs className="ml-2 flex-1" />}
-        <div className="flex shrink-0 items-center gap-2">
+        {isPhone ? null : <ModeTabs className="ml-2 shrink-0" />}
+        {/* The search fills whatever width the tabs and the right-hand controls leave; on phones it is an icon pushed right. */}
+        <div className="flex min-w-0 flex-1 justify-end md:mx-2">
           <GlobalSearch />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
           <RecordsButton />
           <StaffMenu />
           <Button
