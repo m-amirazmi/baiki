@@ -6,6 +6,7 @@ export interface CategoryRow {
   slug: string;
   imageKey: string | null;
   sortOrder: number;
+  isActive?: boolean;
 }
 export interface BrandRow {
   id: string;
@@ -13,6 +14,7 @@ export interface BrandRow {
   name: string;
   logoKey: string | null;
   sortOrder: number;
+  isActive?: boolean;
 }
 export interface ModelRow {
   id: string;
@@ -20,6 +22,7 @@ export interface ModelRow {
   name: string;
   imageKey: string | null;
   sortOrder: number;
+  isActive?: boolean;
 }
 export interface ScopeRow {
   categoryId: string;
@@ -42,6 +45,7 @@ export function buildTree(
     slug: c.slug,
     imageKey: c.imageKey,
     sortOrder: c.sortOrder,
+    isActive: c.isActive,
     scopes: scopes.filter((s) => s.categoryId === c.id).map((s) => s.scope),
     brands: brandRows
       .filter((b) => b.categoryId === c.id)
@@ -51,10 +55,11 @@ export function buildTree(
         name: b.name,
         logoKey: b.logoKey,
         sortOrder: b.sortOrder,
+        isActive: b.isActive,
         models: modelRows
           .filter((m) => m.brandId === b.id)
           .sort(bySort)
-          .map((m) => ({ id: m.id, name: m.name, imageKey: m.imageKey, sortOrder: m.sortOrder })),
+          .map((m) => ({ id: m.id, name: m.name, imageKey: m.imageKey, sortOrder: m.sortOrder, isActive: m.isActive })),
       })),
   }));
 }

@@ -4,6 +4,8 @@ import {
   apiErrorSchema,
   createCatalogItemSchema,
   adjustResultSchema,
+  adminUnitsQuerySchema,
+  serializedUnitSchema,
   adjustSchema,
   idParamsSchema,
   inventoryItemSchema,
@@ -21,8 +23,9 @@ import {
 import { counterCookieConfig } from "../../lib/cookies";
 import { env } from "../../lib/env";
 import { guards, resolveAdmin, resolveCounter } from "../../middleware/guards";
+import { listOutletUnits } from "./counter-catalog.service";
 import { createItem, listItems, updateItem } from "./service";
-import { adjust, getStockMatrix, listMovements, stockIn, transfer } from "./stock.service";
+import { adjust, assertOutletScope, getStockMatrix, listMovements, stockIn, transfer } from "./stock.service";
 
 const tags = ["Inventory"];
 const err = apiErrorSchema;
@@ -100,4 +103,17 @@ export const inventoryRoutes = new Elysia({ prefix: "/inventory", name: "invento
     query: movementsQuerySchema,
     response: { 200: movementsPageSchema, 400: err, 401: err, 403: err },
     detail: { tags, summary: "Stock movement ledger" },
-  });
+  })
+  .get(
+    "/admin/units",
+    async ({ query, actor }) => {
+      assertOutletScope(actor, query.outletId);
+      return listOutletUnits(query);
+    },
+    {
+      adminAuth,
+      query: adminUnitsQuerySchema,
+      response: { 200: z.array(serializedUnitSchema), 400: err, 401: err, 403: err },
+      detail: { tags, summary: "Serialized units of an item at one outlet (admin pickers)" },
+    },
+  );

@@ -53,3 +53,14 @@ export const managerApprovalSchema = z.object({
   role: z.enum(USER_ROLES),
 });
 export type ManagerApproval = z.infer<typeof managerApprovalSchema>;
+
+/** Signed-in backoffice user (Better Auth session). Floor roles never reach this shape. */
+export const adminMeSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(["OWNER", "OUTLET_MANAGER"]),
+  outletId: uuidSchema.nullable(),
+  outlet: z.object({ id: uuidSchema, code: z.string(), name: z.string() }).nullable(),
+});
+export type AdminMeDto = z.infer<typeof adminMeSchema>;

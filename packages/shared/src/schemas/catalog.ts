@@ -317,3 +317,11 @@ export const serializedUnitsQuerySchema = z
     message: "Provide itemId or imei",
   });
 export type SerializedUnitsQuery = z.infer<typeof serializedUnitsQuerySchema>;
+
+/** Admin unit picker for transfers and adjustments: units at one outlet for one item. */
+export const adminUnitsQuerySchema = z.object({
+  outletId: uuidSchema,
+  itemId: uuidSchema,
+  status: z.enum(SERIALIZED_STATUSES).default("IN_STOCK"),
+});
+export type AdminUnitsQuery = z.infer<typeof adminUnitsQuerySchema>;

@@ -46,12 +46,15 @@ export const modelNodeSchema = z.object({
   name: z.string(),
   imageKey: z.string().nullable(),
   sortOrder: z.number().int(),
+  isActive: z.boolean().optional(),
 });
 export const brandNodeSchema = z.object({
   id: uuidSchema,
   name: z.string(),
   logoKey: z.string().nullable(),
   sortOrder: z.number().int(),
+  /** Present on the admin tree, which includes inactive entries. */
+  isActive: z.boolean().optional(),
   models: z.array(modelNodeSchema),
 });
 export const categoryTreeSchema = z.object({
@@ -61,6 +64,7 @@ export const categoryTreeSchema = z.object({
   imageKey: z.string().nullable(),
   sortOrder: z.number().int(),
   scopes: z.array(taxonomyScopeSchema),
+  isActive: z.boolean().optional(),
   brands: z.array(brandNodeSchema),
 });
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;

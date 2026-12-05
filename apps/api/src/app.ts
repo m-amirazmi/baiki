@@ -5,6 +5,7 @@ import { Elysia } from "elysia";
 import { auth } from "./lib/auth";
 import { allowedOrigins } from "./lib/env";
 import { errorHandler } from "./lib/errors";
+import { adminRoutes } from "./modules/admin/routes";
 import { authRoutes } from "./modules/auth/routes";
 import { staffRoutes } from "./modules/staff/routes";
 import { storageRoutes } from "./modules/storage/routes";
@@ -47,6 +48,7 @@ export const app = new Elysia()
   .get("/api/health", () => ({ status: "ok" as const }))
   .group("/api", (api) =>
     api
+      .use(adminRoutes)
       .use(shopRoutes)
       .use(inventoryRoutes)
       .use(counterCatalogRoutes)

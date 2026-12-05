@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@baiki/db";
 import { catalogItems, outletStock, serializedUnits } from "@baiki/db/schema";
-import type { CounterCatalog, SerializedUnitDto, SerializedUnitsQuery } from "@baiki/shared";
+import type { AdminUnitsQuery, CounterCatalog, SerializedUnitDto, SerializedUnitsQuery } from "@baiki/shared";
 
 const CATALOG_CAP = 10_000;
 const UNITS_CAP = 200;
@@ -48,6 +48,23 @@ export async function listAvailableUnits(outletId: string, q: SerializedUnitsQue
     .select()
     .from(serializedUnits)
     .where(and(...conds))
+    .orderBy(asc(serializedUnits.imeiOrSerial))
+    .limit(UNITS_CAP);
+  return rows.map((u) => ({ ...u, createdAt: u.createdAt.toISOString() }));
+}
+
+/** Admin read of serialized units at one outlet for one item (transfer and adjustment pickers). */
+export async function listOutletUnits(q: AdminUnitsQuery): Promise<SerializedUnitDto[]> {
+  const rows = await db
+    .select()
+    .from(serializedUnits)
+    .where(
+      and(
+        eq(serializedUnits.outletId, q.outletId),
+        eq(serializedUnits.itemId, q.itemId),
+        eq(serializedUnits.status, q.status),
+      ),
+    )
     .orderBy(asc(serializedUnits.imeiOrSerial))
     .limit(UNITS_CAP);
   return rows.map((u) => ({ ...u, createdAt: u.createdAt.toISOString() }));
