@@ -75,3 +75,4 @@ makes Conventional Commits and pushes.
 - `docs/design-system.md`: UI spec and theme tokens.
 - `docs/deployment.md`: production runbook.
 - `docs/backlog.md`: known gaps.
+- `docs/plans/`: in-flight feature plans, split into one-session workstreams.
