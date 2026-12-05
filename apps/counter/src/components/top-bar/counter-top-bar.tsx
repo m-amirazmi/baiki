@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Badge, BrandLogo, Button, cn, useIsPhone, useT } from "@baiki/ui";
 import { LockIcon } from "lucide-react";
 import { useLock } from "../../lib/auth";
+import { BottomNavContext, useBottomNavState } from "../../lib/bottom-nav";
 import { useOutboxSync } from "../../lib/use-outbox";
 import { useSession, useTerminalName } from "../../lib/session-context";
 import { StaffMenu } from "../staff-menu";
@@ -20,10 +21,17 @@ export function CounterTopBar({ children }: { children: ReactNode }) {
   const terminalName = useTerminalName(terminal.terminalId);
   const isPhone = useIsPhone();
   const lock = useLock();
+  const bottomNav = useBottomNavState();
+  const showBottomNav = isPhone && !bottomNav.hidden;
   useOutboxSync(true, staff.id);
 
   return (
-    <div className="afix-top-bar flex h-dvh w-full flex-col overflow-hidden [--bottom-nav-h:0px] max-md:[--bottom-nav-h:calc(3rem+env(safe-area-inset-bottom))]">
+    <div
+      className={cn(
+        "afix-top-bar flex h-dvh w-full flex-col overflow-hidden [--bottom-nav-h:0px]",
+        showBottomNav && "max-md:[--bottom-nav-h:calc(3rem+env(safe-area-inset-bottom))]",
+      )}
+    >
       <header data-testid="counter-top-bar" className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-4">
         <div className="flex min-w-0 shrink items-center gap-2">
           <BrandLogo className="h-7 shrink-0" alt="AfixGadget" />
@@ -57,8 +65,10 @@ export function CounterTopBar({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </header>
-      <main className="afix-grid-bg min-h-0 flex-1 overflow-y-auto">{children}</main>
-      {isPhone ? (
+      <main className="afix-grid-bg min-h-0 flex-1 overflow-y-auto">
+        <BottomNavContext.Provider value={bottomNav.setHidden}>{children}</BottomNavContext.Provider>
+      </main>
+      {showBottomNav ? (
         <div className="shrink-0 border-t bg-background px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
           {/* Height is --bottom-nav-h (48px + safe area); fixed bars such as the POS cart sit on top of it. */}
           <ModeTabs className="justify-around" placement="bottom" />

@@ -44,6 +44,9 @@ export const msNav: Dict<typeof enNav> = {
   "nav.collapse": "Kecilkan menu",
   "nav.expand": "Besarkan menu",
   "nav.stepOf": "Langkah {current} daripada {total}",
+  "nav.nextStep": "Seterusnya: {label}",
+  "nav.allSteps": "Semua langkah",
+  "nav.showSteps": "Tunjuk semua langkah",
 };
 
 export const msShell: Dict<typeof enShell> = {

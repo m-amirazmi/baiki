@@ -40,6 +40,9 @@ export const enNav = {
   "nav.collapse": "Collapse menu",
   "nav.expand": "Expand menu",
   "nav.stepOf": "Step {current} of {total}",
+  "nav.nextStep": "Next: {label}",
+  "nav.allSteps": "All steps",
+  "nav.showSteps": "Show all steps",
 } as const;
 
 export const enShell = {
